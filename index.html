@@ -1194,7 +1194,9 @@ async function savePhoneSchedule() {
 // 새 통로를 파면 Firebase 보안규칙을 다시 게시해야 해서 이미 열린 길을 쓴다.
 // prefill = 입금함에서 넘어올 때만 씀: {amount, date, name, fid}
 // fid 가 있으면 저장 성공 시 그 입금함 카드를 무시 처리해 이중 기록을 막는다 (depToContract 참고)
-let _ctFromDeposit = null;
+let _ctFromDeposit = null, _ctSender = '';
+// 오늘(한국 시간). toISOString 은 세계 표준시라 오전 9시 전엔 어제가 된다 — 계약금 · 입금 날짜에 쓰지 말 것(2026-11-29)
+function todayLocal(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function openContractForm(room, prefill){
   document.getElementById('roomModal').classList.remove('open');
   const sel = document.getElementById('ctRoom');
@@ -1205,8 +1207,9 @@ function openContractForm(room, prefill){
   if(room) sel.value = room;
   document.getElementById('ctName').value = (prefill && prefill.name) || '';
   document.getElementById('ctAmount').value = (prefill && prefill.amount) || '';
-  document.getElementById('ctDate').value = (prefill && prefill.date) || new Date().toISOString().slice(0,10);
+  document.getElementById('ctDate').value = (prefill && prefill.date) || todayLocal();
   _ctFromDeposit = (prefill && prefill.fid) || null;
+  _ctSender = (prefill && prefill.fid && prefill.name) || '';   // 통장 입금자명 — 이름을 고쳐 적어도 그대로 보낸다
   document.getElementById('contractFormModal').classList.add('open'); autoGrowIn();
 }
 // 입금함 카드에서 "새 세입자(계약중)로 등록" 눌렀을 때 — 감지된 금액·날짜·이름을 미리 채워 연다.
@@ -1234,7 +1237,7 @@ async function savePhoneContract(){
   const id = 'ph_' + Date.now() + Math.random().toString(36).slice(2,6);
   try {
     await db.collection('phone_requests').doc(id).set({
-      id, kind:'contract', room, name, amount, date, synced:false,
+      id, kind:'contract', room, name, amount, date, sender:_ctSender, synced:false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     // 입금함 카드에서 시작한 경우 — 그 알림은 이걸로 처리된 것이니 "무시"로 돌려서
@@ -2130,7 +2133,7 @@ async function depSplitApprove(fid) {
       splits: rows.map(r => ({ ...r, tenantName: (_coreTenants.find(x => x.room === r.room) || {}).name || '' })),
       room: rows[0].room,                       // 옛 화면 호환 — 대표 호실
       tenantName: (_coreTenants.find(x => x.room === rows[0].room) || {}).name || '',
-      amount: p.amount, date: p.date || new Date().toISOString().slice(0, 10),
+      amount: p.amount, date: p.date || todayLocal(),
       sender: p.sender || '', approvedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   } catch (e) { alert('처리 실패: ' + e.message); }
@@ -2195,7 +2198,7 @@ async function depApproveDepRent(fid) {
       status: 'approved',
       splits: rows.map(r => ({ ...r, tenantName: t.name || '' })),
       room, tenantName: t.name || '',
-      amount: p.amount, date: p.date || new Date().toISOString().slice(0, 10),
+      amount: p.amount, date: p.date || todayLocal(),
       sender: p.sender || '', approvedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   } catch (e) { alert('처리 실패: ' + e.message); }
@@ -2218,7 +2221,7 @@ async function depApprove(fid) {
     const kind = kindEl ? kindEl.value : 'rent';
     await db.collection('deposit_inbox').doc(fid).set({
       status: 'approved', room, tenantName: t ? (t.name || '') : '', kind,
-      amount: p.amount, date: p.date || new Date().toISOString().slice(0, 10),
+      amount: p.amount, date: p.date || todayLocal(),
       sender: p.sender || '', approvedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   } catch (e) { alert('처리 실패: ' + e.message); }

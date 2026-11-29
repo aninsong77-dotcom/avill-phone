@@ -7,25 +7,33 @@
 <meta name="referrer" content="no-referrer">
 <!-- 미리보기 카드. og:url 은 넣지 않는다 — 넣으면 카드가 # 뒤(열쇠) 없는 주소로 열릴 수 있다. 이름 · 금액도 넣지 않는다 -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="월세 납부 내역 확인">
-<meta property="og:description" content="계약 · 입금 · 미납 내역 보기">
+<meta property="og:title" content="월세 납부 확인">
+<meta property="og:description" content="납부 안내 · 입금 · 미납 내역 보기">
 <meta property="og:image" content="https://aninsong77-dotcom.github.io/avill-phone/icon-512.png">
 <meta name="twitter:card" content="summary">
-<title>월세 납부 내역 확인</title>
+<title>월세 납부 확인</title>
 </head>
 <body>
 <div id="msg" style="font:16px/1.6 -apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-align:center;padding:60px 20px;color:#333">불러오는 중입니다…</div>
 <script>
-// 납부 내역 보기 — 링크의 # 뒤(글자 16개)에서 문서 번호와 열쇠를 뽑아 암호문을 받아 이 폰 안에서 푼다. # 뒤는 서버로 전송되지 않는다.
+// 납부 내역 · 납부 안내 보기 — 링크의 # 뒤(글자 12개 · 먼저 보낸 링크는 16개)에서 문서 번호와 열쇠를 뽑아 암호문을 받아 이 폰 안에서 푼다. # 뒤는 서버로 전송되지 않는다.
 // 이 파일에는 세입자 정보가 없다. 화면 내용은 PC 앱(stmtBody)이 만든다.
 (async function () {
   const say = t => { document.getElementById('msg').textContent = t; };
-  const m = /^#([A-Za-z0-9]{16})$/.exec(location.hash);
+  const m = /^#([A-Za-z0-9]{12}|[A-Za-z0-9]{16})$/.exec(location.hash);
   if (!m) return say('주소가 중간에 잘렸습니다. 받은 문자의 주소(https://…) 전체를 눌러 주세요.');
   if (!(window.crypto && crypto.subtle)) return say('이 브라우저에서는 열 수 없습니다. 크롬이나 사파리로 열어 주세요.');
   const hx = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
-  const h = async p => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p + m[1])))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
-  const id = await h('id:'), key = await h('key:');
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), enc = t => new TextEncoder().encode(t);
+  let id, key;
+  if (m[1].length === 12) {
+    const p = await crypto.subtle.importKey('raw', enc(m[1]), 'PBKDF2', false, ['deriveBits']);
+    const d = hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc('avill-link'), iterations: 100000 }, p, 256));
+    id = d.slice(0, 32); key = d.slice(32);
+  } else {
+    const h = async p => hex(await crypto.subtle.digest('SHA-256', enc(p + m[1]))).slice(0, 32);
+    id = await h('id:'); key = await h('key:');
+  }
   let res;
   try { res = await fetch('https://firestore.googleapis.com/v1/projects/building-1-30739/databases/(default)/documents/public/stmt_' + id, { cache: 'no-store' }); }
   catch (e) { return say('인터넷 연결을 확인하고 다시 열어 주세요.'); }
@@ -39,6 +47,18 @@
     document.body.innerHTML = txt;
   } catch (e) { say('링크 주소가 올바르지 않습니다. 받은 문자의 링크를 다시 눌러 주세요.'); }
 })();
+// 계좌 복사 단추(data-copy) — 막힌 브라우저에서는 옛 방식으로, 그것도 안 되면 길게 눌러 복사하라고 알린다
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
+  const t = b.getAttribute('data-copy'); let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (x) {
+    const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (y) {} a.remove();
+  }
+  const o = b.dataset.label || (b.dataset.label = b.textContent);
+  b.textContent = ok ? '복사했습니다' : '번호를 길게 눌러 복사';
+  setTimeout(() => { b.textContent = o; }, 2500);
+});
 window.addEventListener('hashchange', () => location.reload());
 </script>
 </body>
