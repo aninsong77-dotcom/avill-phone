@@ -569,7 +569,7 @@ const TD_STALE_DAYS = 7;    // 요청이 며칠 방치되면 빨갛게 (노트�
 
 function buildTodayList() {
   if (!_data) return [];
-  const td = new Date().toISOString().slice(0,10);
+  const td = todayLocal();
   const list = [];
 
   // ① 밀린 월세
@@ -693,7 +693,7 @@ function renderRooms() {
     f.rooms.forEach(r => {
       const d = roomMap[r] || { room: r, status: 'vacant', tenantName: '', rent: 0, cleaning: false };
       const upcomingDays = (d.status === 'upcoming' && d.moveIn)
-        ? Math.round((new Date(d.moveIn) - new Date(new Date().toISOString().slice(0,10))) / 86400000) : null;
+        ? Math.round((new Date(d.moveIn) - new Date(todayLocal())) / 86400000) : null;
       const stTxt = (d.status === 'upcoming'
         ? `🔑 D-${upcomingDays} 입주예정`
         : ({paid:'✓ 납부완료', unpaid:'⏳ 미납', overdue:'🔴 연체', vacant:'공실', free:'💜 무임거주', contract:'🔖 계약중'}[d.status] || '')
@@ -787,7 +787,7 @@ function openRoom(room) {
 
   // ── 납부내역 (회차 테이블, <details> 접기/펼치기) ──
   const cycles  = Array.isArray(d.cycles) ? d.cycles : [];
-  const todaySt = new Date().toISOString().slice(0, 10);
+  const todaySt = todayLocal();
   const fmtMD   = s => { if(!s) return '-'; const p=s.split('-'); return `${+p[1]}.${+p[2]}`; };
   const todayDay = parseInt(todaySt.slice(8));
   // 지금 미납으로 세는 회차인가 — PC 가 보낸 c.due(납부일 다음 날부터) 를 쓴다.
@@ -983,7 +983,7 @@ function openReqForm(room) {
   sel.innerHTML = '<option value="">호실 선택</option>' + occupied.map(r=>`<option value="${r.room}">${r.room} (${r.tenantName})</option>`).join('');
   sel.disabled = false;
   if (room) sel.value = room;
-  document.getElementById('reqDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('reqDate').value = todayLocal();
   document.getElementById('reqContent').value = '';
   selectReqCatByVal('기타');
   document.getElementById('reqFormModal').classList.add('open'); autoGrowIn();
@@ -1100,7 +1100,7 @@ function openSchedForm() {
   sel.innerHTML = '<option value="">건물 전체 (호실 없음)</option>' +
     occupied.map(r => `<option value="${r.room}">${r.room} (${r.tenantName})</option>`).join('');
   sel.value = '';
-  document.getElementById('scDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('scDate').value = todayLocal();
   document.getElementById('scTitle').value = '';
   document.getElementById('scMemo').value = '';
   document.getElementById('schedFormModal').classList.add('open'); autoGrowIn();
@@ -1326,7 +1326,7 @@ function renderRequests() {
       </div>`).join('')
     : '<div class="empty">요청사항이 없습니다</div>';
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayLocal();
   const all = _data.schedules || [];
   // 끝낸 지 얼마 안 된 일정은 '예정' 칸에도 잠시 남겨 처리내용을 볼 수 있게 한다
   const isFresh = s => s.status === '완료' && _daysTo(s.doneAt || s.date || today, today) <= KEEP_DONE_DAYS;
@@ -1489,7 +1489,7 @@ function renderNotice() {
   const rooms = _data.rooms || [];
   const vacancies = _data.vacancies || [];
   const moveOuts = (_data.moveOuts || []).sort((a,b) => (a.date||'').localeCompare(b.date||''));
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayLocal();
   const month = new Date().getMonth() + 1;
   const fmtN = n => Number(n||0).toLocaleString('ko-KR');
   let html = '';
