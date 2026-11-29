@@ -1550,7 +1550,8 @@ function renderNotice() {
         ${r.phone ? `<div style="font-size:12px;color:var(--text2);margin-bottom:6px">📞 ${nbEsc(r.phone)}</div>` : '<div style="font-size:12px;color:var(--red);margin-bottom:6px">번호 없음</div>'}
         ${(() => {
           // 글이 문자 한 통(1800바이트)을 넘으면 여러 칸으로 나눠 칸마다 복사 · 보내기(2026-11-13). 마지막 통을 보내면 「보냄」.
-          const parts = smsSplit(r.bill.text), n = parts.length;
+          // PC 가 나눠 보낸 칸(parts)이 있으면 그대로 — PC 안내문 창에서 고친 그대로 보인다(2026-11-23). 칸 없는 옛 자료만 여기서 나눈다.
+          const parts = Array.isArray(r.bill.parts) && r.bill.parts.length ? r.bill.parts.map(String) : smsSplit(r.bill.text), n = parts.length;
           return (n > 1 ? `<div style="font-size:12px;color:var(--blue);font-weight:700;margin-bottom:6px">글이 길어 문자 ${n}통으로 나눴습니다 — 1번부터 차례로 보내세요</div>` : '')
             + parts.map((p, i) => {
               const pid = n > 1 ? `${mid}_${i + 1}` : mid, last = i === n - 1;
