@@ -1574,6 +1574,40 @@ function renderNotice() {
     }).join('');
   }
 
+  // ── 0-2. 퇴실 정산 안내 (2026-12-07) — PC 정산링크 창 「폰으로 보내기」. 나간 세입자라 위 임대료 안내(지금 사는 세대 기준)와 따로 온다.
+  // 30일 안에 올린 것만 온다. 「보냄」은 이 폰에만, 그 문구(PC 가 올린 시각)에만 — PC 에서 다시 보내면 다시 보내야 한다.
+  const settles = Array.isArray(_data.settles) ? _data.settles.filter(x => x && Array.isArray(x.parts) && x.parts.length) : [];
+  if (settles.length) {
+    let ss = {}; try { ss = JSON.parse(localStorage.getItem('settle_sent') || '{}') || {}; } catch (e) {}
+    const isSentS = x => !!ss[x.key] && (!x.at || ss[x.key] === x.at);
+    html += `<div class="section-title" style="color:var(--blue)">🏁 퇴실 정산 안내 <span style="font-size:12px;color:var(--text3);font-weight:600">${settles.filter(isSentS).length}/${settles.length} 보냄</span></div>`;
+    html += settles.map(x => {
+      const mid = 'stl_' + String(x.key).replace(/[^a-zA-Z0-9]/g, '_');
+      const tel = String(x.phone || '').replace(/[^0-9+]/g, ''), sent = isSentS(x), at = nbEsc(x.at || ''), k = nbEsc(x.key);
+      const n = x.parts.length;
+      return `<div class="req-card" style="margin-bottom:10px;${sent ? 'opacity:.55' : ''}">
+        <div class="req-top">
+          <span class="req-room">${nbEsc(x.room)}</span>
+          <span style="font-size:13px;font-weight:600">${nbEsc(x.name || '')}</span>
+          ${sent ? '<span class="badge bg">보냄</span>' : ''}
+        </div>
+        ${tel ? `<div style="font-size:12px;color:var(--text2);margin-bottom:6px">📞 ${nbEsc(x.phone)}</div>` : '<div style="font-size:12px;color:var(--red);margin-bottom:6px">번호 없음 — 복사해서 보내세요</div>'}
+        ${n > 1 ? `<div style="font-size:12px;color:var(--blue);font-weight:700;margin-bottom:6px">글이 길어 문자 ${n}통으로 나눴습니다 — 1번부터 차례로 보내세요</div>` : ''}
+        ${x.parts.map((pt, i) => {
+          const pid = n > 1 ? `${mid}_${i + 1}` : mid, last = i === n - 1, no = n > 1 ? `${i + 1}번 ` : '';
+          return `<textarea id="${pid}" readonly style="width:100%;font-size:12px;line-height:1.7;border:1px solid var(--border);border-radius:6px;padding:8px;background:#fff;color:var(--text);resize:none;height:150px;margin-top:${i ? 8 : 0}px">${String(pt).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button onclick="copyMsg('${pid}')" style="flex:1;padding:9px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">📋 ${no}복사</button>
+          ${tel ? `<button onclick="sendSms('${tel}','${pid}')${last ? `;billMarkSent('settle_sent','${k}','${at}')` : ''}" style="flex:2;padding:9px;background:#15224a;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">💬 ${no}문자 보내기</button>` : ''}
+        </div>`;
+        }).join('')}
+        <div style="display:flex;margin-top:6px">
+          <button onclick="billMarkSent('settle_sent','${k}','${at}',true)" style="flex:1;padding:9px;background:none;color:var(--text2);border:1px solid var(--border);border-radius:8px;font-size:12px;cursor:pointer">${sent ? '되돌림' : '보냄 표시'}</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
   // ── 1. 미납/연체 문자 ──
   const overdue = rooms.filter(r => r.status === 'overdue' && r.tenantName && r.status !== 'free');
   const unpaid  = rooms.filter(r => r.status === 'unpaid'  && r.tenantName && r.status !== 'free');
