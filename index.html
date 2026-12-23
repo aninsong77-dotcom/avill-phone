@@ -23,13 +23,21 @@
   --text:#14233b; --text2:#475872; --text3:#6b7b95;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
 header{background:#123a70;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between}
 header h1{font-size:16px;font-weight:600}
 #syncStatus{font-size:11px;opacity:.7}
-.tab-bar{display:flex;background:var(--surface);border-bottom:2px solid var(--border);position:sticky;top:52px;z-index:99}
-.tab-btn{flex:1;padding:12px 0;font-size:13px;font-weight:500;color:var(--text2);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px}
-.tab-btn.on{color:#1d5fae;border-bottom-color:#1d5fae;font-weight:700}
+/* 아래 단추 다섯 개 (2026-12-23 — 그전에는 위에 일곱 개) */
+html{scroll-padding:60px 0 calc(66px + env(safe-area-inset-bottom))}  /* 글자 칸을 누르거나 해서 화면이 저절로 옮겨질 때 머리줄과 단추 줄에 안 가리게 */
+.tab-bar{position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -2px 10px rgba(18,58,112,.07);padding-bottom:env(safe-area-inset-bottom)}
+.tab-btn{position:relative;flex:1 1 0;min-width:0;padding:7px 0 8px;border:none;background:none;color:var(--text2);font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tab-btn.on{color:#1d5fae;font-weight:700}
+.tab-ic{display:block;height:27px;font-size:20px;line-height:25px}
+.tab-cnt{position:absolute;top:4px;left:50%;margin-left:5px;min-width:18px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+/* 단추 하나가 두 화면을 맡을 때, 화면 맨 위에서 갈아 끼우는 줄 */
+.tab-top{display:none;padding:14px 14px 0}
+.tab-top.on{display:block}
+#tab-today,#tab-requests,#tab-notebook,#tab-ops{padding-top:0}
 .page{display:none;padding:14px}
 .page.on{display:block}
 .floor-label{font-size:12px;font-weight:700;color:var(--text2);padding:7px 10px;background:var(--surface);border-radius:6px;margin-bottom:8px;display:flex;justify-content:space-between}
@@ -230,13 +238,29 @@ textarea.ta-memo.ta-slim{min-height:46px}
 </header>
 
 <div class="tab-bar">
-  <button class="tab-btn on" onclick="switchTab('rooms',this)">호실 현황</button>
-  <button class="tab-btn" onclick="switchTab('today',this)">오늘 할일<span id="todayBadge" style="display:none;background:#c0392b;color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:3px;vertical-align:1px"></span></button>
-  <button class="tab-btn" onclick="switchTab('requests',this)">전체 할일</button>
-  <button class="tab-btn" onclick="switchTab('notice',this)">공지</button>
-  <button class="tab-btn" onclick="switchTab('notebook',this)">연락처</button>
-  <button class="tab-btn" onclick="switchTab('ops',this)">운영팁</button>
-  <button class="tab-btn" onclick="switchTab('deposit',this)">입금<span id="depositBadge" style="display:none;background:#c0392b;color:#fff;border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:3px;vertical-align:1px"></span></button>
+  <button class="tab-btn on" data-tab="rooms" onclick="switchTab('rooms')"><span class="tab-ic">🏢</span>호실 현황</button>
+  <button class="tab-btn" data-tab="today" onclick="switchTab('today')"><span class="tab-ic">📋</span>할일<span id="todayBadge" class="tab-cnt" style="display:none"></span></button>
+  <button class="tab-btn" data-tab="deposit" onclick="switchTab('deposit')"><span class="tab-ic">📥</span>입금<span id="depositBadge" class="tab-cnt" style="display:none"></span></button>
+  <button class="tab-btn" data-tab="notice" onclick="switchTab('notice')"><span class="tab-ic">📢</span>공지</button>
+  <button class="tab-btn" data-tab="notebook" onclick="switchTab('notebook')"><span class="tab-ic">📒</span>수첩</button>
+</div>
+
+<!-- 할일 = 오늘 할일 · 요청 · 일정 -->
+<div class="tab-top" data-tab="today">
+  <div class="sub-tab-bar">
+    <button class="sub-tab on" id="subTabToday" onclick="switchTab('today')">오늘 할일</button>
+    <button class="sub-tab" id="subTabReq" onclick="switchReqSub('req')">요청 <span id="subReqCnt" class="sub-cnt"></span></button>
+    <button class="sub-tab" id="subTabSched" onclick="switchReqSub('sched')">일정 <span id="subSchedCnt" class="sub-cnt"></span></button>
+  </div>
+  <button id="rqAddBtn" class="nb-add-btn" style="margin-bottom:12px" onclick="openAddForm()">+ 요청 · 일정 등록</button>
+</div>
+
+<!-- 수첩 = 업체 연락처 · 운영팁 -->
+<div class="tab-top" data-tab="notebook">
+  <div class="sub-tab-bar">
+    <button class="sub-tab on" id="subTabNote" onclick="switchTab('notebook')">연락처</button>
+    <button class="sub-tab" id="subTabOps" onclick="switchTab('ops')">운영팁</button>
+  </div>
 </div>
 
 <div class="page on" id="tab-rooms">
@@ -248,14 +272,6 @@ textarea.ta-memo.ta-slim{min-height:46px}
 </div>
 
 <div class="page" id="tab-requests">
-  <!-- 요청과 일정을 눌러서 갈아 끼운다 (예전엔 일정을 보려면 한참 내려야 했다) -->
-  <div class="sub-tab-bar">
-    <button class="sub-tab on" id="subTabReq"   onclick="switchReqSub('req',this)">🔧 요청 <span id="subReqCnt" class="sub-cnt"></span></button>
-    <button class="sub-tab"    id="subTabSched" onclick="switchReqSub('sched',this)">📅 일정 <span id="subSchedCnt" class="sub-cnt"></span></button>
-  </div>
-
-  <button id="rqAddBtn" class="nb-add-btn" style="margin-bottom:12px" onclick="openAddForm()">+ 요청 등록</button>
-
   <!-- 요청 -->
   <div id="rqSecReq">
     <div class="filter-row" id="reqFilterRow">
@@ -654,11 +670,28 @@ db.collection('building').doc('cleaning').onSnapshot(doc => {
 });
 });   // ← whenSignedIn 끝
 
-function switchTab(tab, el) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
-  el.classList.add('on');
-  document.getElementById('tab-'+tab).classList.add('on');
+// 아래 단추 하나가 두 화면을 맡는 것이 둘 있다: 할일 = 오늘 할일(today) · 요청과 일정(requests), 수첩 = 연락처(notebook) · 운영팁(ops)
+const TAB_BTN = { requests: 'today', ops: 'notebook' };
+let _tab = 'rooms';
+const _tabY = {};      // 화면마다 보던 자리 — 아래 단추로 돌아오면 거기부터 보인다
+
+function switchTab(tab) {
+  if (tab === _tab) { window.scrollTo(0, 0); return; }      // 보고 있는 화면의 단추를 또 누르면 맨 위로
+  _tabY[_tab] = window.scrollY;
+  _tab = tab;
+  const btn = TAB_BTN[tab] || tab;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === 'tab-' + tab));
+  document.querySelectorAll('.tab-btn,.tab-top').forEach(b => b.classList.toggle('on', b.dataset.tab === btn));
+  subTabMarks();
+  window.scrollTo(0, btn === tab ? _tabY[tab] || 0 : 0);
+}
+
+// 화면 맨 위에서 갈아 끼우는 줄 — 어느 칸을 보고 있는지, 등록 단추가 무엇을 등록하는지
+function subTabMarks() {
+  const rq = _tab === 'requests' ? _reqSub : '';
+  const on = { subTabToday: _tab === 'today', subTabReq: rq === 'req', subTabSched: rq === 'sched', subTabNote: _tab === 'notebook', subTabOps: _tab === 'ops' };
+  Object.keys(on).forEach(id => document.getElementById(id).classList.toggle('on', on[id]));
+  document.getElementById('rqAddBtn').textContent = rq === 'sched' ? '+ 일정 등록' : rq === 'req' ? '+ 요청 등록' : '+ 요청 · 일정 등록';
 }
 
 // ===== 오늘 할일 =====
@@ -1002,7 +1035,7 @@ async function savePhoneRequest() {
       if (_data) {
         const idx = _data.requests.findIndex(x=>x.id===_editReqId);
         if (idx !== -1) Object.assign(_data.requests[idx], { cat, content, date, status, feedback });
-        renderRequests();
+        renderRequests(); renderTodayTodo();
       }
       document.getElementById('reqFormModal').classList.remove('open');
     } catch(e) { alert('저장 실패: ' + e.message); }
@@ -1015,9 +1048,9 @@ async function savePhoneRequest() {
       if (_data) {
         _data.requests = _data.requests || [];
         _data.requests.push({ id, room, cat, content, date, status: '접수', feedback: '' });
-        renderRequests();
+        renderRequests(); renderTodayTodo();
       }
-      document.getElementById('reqFormModal').classList.remove('open');
+      document.getElementById('reqFormModal').classList.remove('open'); showNewTodo('req', date);
       alert('요청사항이 등록되었습니다.\n노트북 앱에서 자동으로 반영됩니다.');
     } catch(e) { alert('저장 실패: ' + e.message); }
   }
@@ -1112,7 +1145,7 @@ async function savePhoneSchedule() {
           }
           _data.schedules[i]._pending = true;
         }
-        renderRequests();
+        renderRequests(); renderTodayTodo();
       }
       document.getElementById('schedFormModal').classList.remove('open');
       _editSchedId = null;
@@ -1131,9 +1164,9 @@ async function savePhoneSchedule() {
     if (_data) {
       _data.schedules = _data.schedules || [];
       _data.schedules.push({ id, room, date, title, memo, status: '예정', _pending: true });
-      renderRequests();
+      renderRequests(); renderTodayTodo();
     }
-    document.getElementById('schedFormModal').classList.remove('open');
+    document.getElementById('schedFormModal').classList.remove('open'); showNewTodo('sched', date);
     alert('일정이 등록되었습니다.\n노트북 앱에서 자동으로 반영됩니다.');
   } catch(e) { alert('저장 실패: ' + e.message); }
 }
@@ -1219,19 +1252,22 @@ let _reqSub = 'req';                 // 'req' | 'sched'
 let _schedFilter = '예정';           // '예정' | '완료' | '전체'
 const KEEP_DONE_DAYS = 7;            // 끝낸 일정을 '예정' 칸에 며칠 남겨 둘지 (노트북 앱과 동일)
 
-function switchReqSub(sub, el) {
+function switchReqSub(sub) {
   _reqSub = sub;
-  document.querySelectorAll('.sub-tab-bar .sub-tab').forEach(b => {
-    if (b.id === 'subTabReq' || b.id === 'subTabSched') b.classList.remove('on');
-  });
-  if (el) el.classList.add('on');
   document.getElementById('rqSecReq').style.display   = sub === 'req'   ? '' : 'none';
   document.getElementById('rqSecSched').style.display = sub === 'sched' ? '' : 'none';
-  document.getElementById('rqAddBtn').textContent = sub === 'sched' ? '+ 일정 등록' : '+ 요청 등록';
+  switchTab('requests');
+  subTabMarks();
+}
+
+// 새로 등록한 것이 눈앞에 보이게 한다. 앞날의 일정은 「오늘 할일」에 안 나오므로 「일정」으로 간다. 방 창에서 적었으면 그대로 둔다.
+function showNewTodo(kind, date) {
+  if (_tab !== 'requests' && !(_tab === 'today' && kind === 'sched' && date > todayLocal())) return;
+  switchReqSub(kind);
 }
 
 // 지금 보고 있는 칸에 맞춰 등록 창을 연다
-function openAddForm() { _reqSub === 'sched' ? openSchedForm() : openReqForm(null); }
+function openAddForm() { _tab === 'requests' && _reqSub === 'sched' ? openSchedForm() : openReqForm(null); }
 
 // 등록 창 안에서 종류를 바꿀 때
 function switchAddKind(kind) { kind === 'sched' ? openSchedForm() : openReqFormFromSched(); }
