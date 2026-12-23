@@ -695,9 +695,10 @@ function subTabMarks() {
 }
 
 // ===== 오늘 할일 =====
-// 판정 규칙은 노트북의 buildTodoList 와 같게 맞춘다. 계약 만료 시기와 연체 등급은
-// 노트북이 계산해 보내준 값(notice·arrearLevel)을 그대로 쓴다 — 규칙을 여기에 복제하면
+// 판정 규칙은 노트북의 buildTodoList 와 같게 맞춘다. 계약 만료 시기는
+// 노트북이 계산해 보내준 값(notice)을 그대로 쓴다 — 규칙을 여기에 복제하면
 // 나중에 한쪽만 고쳐져 두 화면이 다른 답을 낸다.
+// 밀린 월세는 여기 넣지 않는다(2026-12-23 사용자 결정) — 「호실 현황」과 공지 「밀린 세대」에 이미 나온다.
 const TD_STALE_DAYS = 7;    // 요청이 며칠 방치되면 빨갛게 (노트북과 같은 값)
 
 function buildTodayList() {
@@ -705,20 +706,7 @@ function buildTodayList() {
   const td = todayLocal();
   const list = [];
 
-  // ① 밀린 월세
-  (_data.rooms || []).forEach(r => {
-    if (r.status === 'vacant' || r.status === 'free' || r.status === 'contract') return;
-    const lv = r.arrearLevel;
-    if (lv !== 'overdue' && lv !== 'danger') return;
-    list.push({
-      icon: lv === 'danger' ? '🔴' : '🟠', kind: '월세',
-      title: `${r.room} ${r.tenantName || ''} · ${fmt(r.shortage || 0)} 밀림`,
-      sub: `밀린 ${r.unpaidCount || 0}달`,
-      level: lv === 'danger' ? 'red' : 'amber'
-    });
-  });
-
-  // ② 계약 만료 통지
+  // ① 계약 만료 통지
   (_data.rooms || []).forEach(r => {
     const n = r.notice;
     if (!n || n.state === 'before' || n.state === 'none' || !n.state) return;
@@ -742,7 +730,7 @@ function buildTodayList() {
     }
   });
 
-  // ③ 처리 안 된 요청
+  // ② 처리 안 된 요청
   (_data.requests || []).forEach(q => {
     if (q.status === '완료') return;
     const waited = q.date ? _daysTo(q.date, td) : 0;
@@ -754,7 +742,7 @@ function buildTodayList() {
     });
   });
 
-  // ④ 오늘까지인 일정
+  // ③ 오늘까지인 일정
   (_data.schedules || []).forEach(sc => {
     if (sc.status === '완료' || !sc.date || sc.date > td) return;
     const late = _daysTo(sc.date, td);
@@ -789,7 +777,7 @@ function renderTodayTodo() {
     return;
   }
 
-  const order = ['월세', '계약', '요청', '일정'];
+  const order = ['계약', '요청', '일정'];
   let html = `<div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.6">
     ${new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })} ·
     <b style="color:var(--text)">${list.length}건</b>${redCnt ? ` <span style="color:#c0392b">(급한 것 ${redCnt})</span>` : ''}
