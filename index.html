@@ -1528,7 +1528,7 @@ function ntGroups(kind) {
     });
     if (photos.length) out.push({ left: '안내문 사진', right: sentOf(photos), items: photos });
 
-    // 월 임대료 안내 (2026-10-21) — PC 가 만든 세대별 안내문. 미납 글과 따로 온다(완납 세대도).
+    // 납부 안내 (2026-10-21) — PC 세대장부에서 방마다 올린 글. 미납 글과 따로 온다(완납 세대도).
     // 「보냄」은 그 문구(PC 가 올린 시각)에만 — PC 에서 고쳐 다시 올리면 다시 보내야 한다.
     const bills = rooms.filter(r => r.bill && r.bill.text);
     if (bills.length) {
@@ -1601,7 +1601,7 @@ function renderNotice() {
       <iframe src="vacancy/?me&v=19" style="width:100%;height:700px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>`
     : (on.map(x => `<div class="nt-h"><span>${x.left}</span><span>${x.right}</span></div>${clr(x.items)}
       <div class="nt-list">${x.items.map(y => ntRowHtml(y, i++, late)).join('')}</div>`).join('')
-      || `<div class="empty" style="line-height:1.7">${off.length ? '남은 것이 없습니다' : { late: '보낼 미납 안내가 없습니다<br>PC 앱 「안내 문자」에서 방을 눌러<br>폰으로 보내면 여기에 나옵니다', bill: '보낼 월세 안내가 없습니다<br>PC 앱 「월 임대료 안내」에서 폰으로 보내면 여기에 나옵니다',
+      || `<div class="empty" style="line-height:1.7">${off.length ? '남은 것이 없습니다' : { late: '보낼 미납 안내가 없습니다<br>PC 앱에서 방을 누르고 「문자」에서<br>폰으로 보내면 여기에 나옵니다', bill: '보낼 월세 안내가 없습니다<br>PC 앱에서 방을 누르고 「납부안내링크」를<br>폰으로 보내면 여기에 나옵니다',
         settle: '보낼 정산 안내가 없습니다<br>PC 앱에서 정산링크를 폰으로 보내면 여기에 나옵니다' }[_ntTab]}</div>`)
       + (off.length ? `<div class="nt-mini"><button onclick="_ntOff=!_ntOff;renderNotice()">지운 것 ${off.length}곳 ${_ntOff ? '접기' : '보기'}</button></div>` : '')
       + (off.length && _ntOff ? `<div class="nt-list nt-off">${off.map(y => ntRowHtml(y, i++, late)).join('')}</div>` : ''));
