@@ -71,6 +71,7 @@ html{scroll-padding:60px 0 calc(66px + env(safe-area-inset-bottom))}  /* 글자 
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
 .bg{background:var(--green-bg);color:var(--green)}.ba{background:var(--amber-bg);color:var(--amber)}.br{background:var(--red-bg);color:var(--red)}.bk{background:#e8eff8;color:#6b7b95}
 .bb{background:var(--blue-bg);color:var(--blue)}.bp{background:#ebeff7;color:#4d6187}
+.wt{padding:1px 7px;background:var(--surface);border:1px solid #8fa9cd;color:#2f4a72;white-space:nowrap}   /* 누구 때 것인지 — 「이전 세입자 때」 · 「빈방일 때」 */
 .req-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
 .req-top{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 .req-room{font-weight:700;font-size:13px}
@@ -190,6 +191,8 @@ textarea.ta-memo.ta-slim{min-height:46px}
 .nt-mini button{padding:10px;border:none;background:none;color:var(--text2);font-family:inherit;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nt-gone{padding:20px 0 24px;text-align:center;font-size:16px;font-weight:700}
 .nt-gone span{display:block;margin-top:6px;font-size:13px;font-weight:400;color:var(--text2)}
+.nt-clr{display:block;width:100%;margin-bottom:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text2);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.nt-off{margin-top:8px;background:none}.nt-off .nt-no,.nt-off .nt-mid{opacity:.6}   /* 지운 것 */
 /* 방을 누르면 나오는 창 */
 .rm-act{display:flex;gap:8px;margin-bottom:14px}
 .rm-act > *{flex:1;padding:12px 0;border:1px solid #1d5fae;border-radius:10px;background:#1d5fae;color:#fff;font-family:inherit;font-size:15px;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}
@@ -630,7 +633,7 @@ const FLOORS = [
 
 let _data = null;
 let _noticeImgs = {};   // 월세 납부 안내문 사진 { 문서id: { room, tid, name, img, at, total, asof } } (2026-11-04)
-let _ntTab = 'late', _ntRows = [], _nt = null;   // 공지: 보고 있는 칸 · 그려 둔 줄들 · 열린 창 { kind, key, part, busy } (2026-12-23)
+let _ntTab = 'late', _ntRows = [], _nt = null, _ntOff = false;   // 공지: 보고 있는 칸 · 줄들(지운 것은 맨 뒤) · 열린 창 { kind, key, part, busy } · 지운 것을 펼쳤나 (2026-12-23)
 let _clean = {};   // 청소 완료 { 호실: true/false } — 방 자료와 따로 온다. 어느 쪽이 먼저 와도 되게 기억해 두고 방 자료 위에 덮는다
 let _reqFilter = '전체';
 let _editReqId = null;
@@ -737,7 +740,7 @@ function buildTodayList() {
     list.push({
       icon: '🔧', kind: '요청', id: q.id, go: 'req',
       title: `${q.room} ${(q.content || '').slice(0, 30)}`,
-      sub: `${q.status || '접수'}${q.date ? ` · 접수 ${q.date} (${waited}일 경과)` : ''}`,
+      sub: `${q.status || '접수'}${q.date ? ` · 접수 ${q.date} (${waited}일 경과)` : ''} ${whoseTag(q)}`,
       level: waited >= TD_STALE_DAYS ? 'red' : 'amber'
     });
   });
@@ -749,7 +752,7 @@ function buildTodayList() {
     list.push({
       icon: '🗓️', kind: '일정', id: sc.id, go: 'sched',
       title: `${sc.room || ''} ${sc.title || ''}`.trim(),
-      sub: `예정 ${sc.date}${late > 0 ? ` (${late}일 지남)` : ' (오늘)'}`,
+      sub: `예정 ${sc.date}${late > 0 ? ` (${late}일 지남)` : ' (오늘)'} ${whoseTag(sc)}`,
       level: late > 0 ? 'red' : 'amber'
     });
   });
@@ -905,11 +908,11 @@ function rmSheet(fresh) {
     <div class="rm-tip">밀린 달부터 채워서, 들어온 달과 다를 수 있습니다.</div>
     ${pays.length > 3 ? `<details class="rm-more"><summary>나머지 ${pays.length - 3}건 보기</summary><div class="rm-card">${pays.slice(3).map(pay).join('')}</div></details>` : ''}`;
 
-  // 요청 — 이전 세입자가 살 때 적은 것은 따로 모은다. 마지막 세입자가 나간 날(prevOut)은 PC 가 퇴실 기록에서 찾아 보낸다
-  const rq = (_data.requests || []).filter(r => r.room === d.room).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const before = r => !!d.prevOut && !!r.date && r.date <= d.prevOut && !(d.moveIn && r.date >= d.moveIn);
-  const rqs = (t, end, cls, list) => !list.length ? '' : `<div class="rm-h">${t}<span>${list.length}건${end}</span></div><div class="rm-card${cls}">${list.map(r => `<div class="rm-li"><span style="width:70px">${rmYMD(r.date)}<small class="${r.status === '완료' ? '' : 'nt-b'}">${nbEsc(r.status || '')}</small></span><span style="text-align:left;flex:1;font-weight:400">${nbEsc(r.content || '')}${r.feedback ? `<small style="font-weight:400;color:var(--text2)">${nbEsc(r.feedback)}</small>` : ''}</span></div>`).join('')}</div>`;
-  const reqs = rqs('요청', '', '', rq.filter(r => !before(r))) + rqs('이전 세입자 때 요청', ' · ' + rmYMD(d.prevOut) + ' 퇴실', ' rm-old', rq.filter(before));
+  // 요청 · 일정 — 날짜가 늦은 것부터. 이전 세입자가 살 때 것은 따로 모은다(whoseTime)
+  const at = x => x.room === d.room, OLD = '이전 세입자 때', has = l => [l.some(x => !x.sc) && '요청', l.some(x => x.sc) && '일정'].filter(Boolean).join(' · ');
+  const rq = [...(_data.requests || []).filter(at), ...(_data.schedules || []).filter(at).map(x => ({ ...x, sc: 1, status: x.status || '예정', content: x.title, feedback: [x.memo, x.doneNote].filter(Boolean).join(' · ') }))].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const rqs = (t, end, cls, list) => !list.length ? '' : `<div class="rm-h">${t}${has(list)}<span>${list.length}건${end}</span></div><div class="rm-card${cls}">${list.map(r => `<div class="rm-li"><span style="width:70px">${rmYMD(r.date)}<small class="${r.status === '완료' ? '' : 'nt-b'}">${r.sc ? '일정 · ' : ''}${nbEsc(r.status || '')}</small></span><span style="text-align:left;flex:1;font-weight:400">${nbEsc(r.content || '')}${t ? '' : ' ' + whoseTag(r)}${r.feedback ? `<small style="font-weight:400;color:var(--text2)">${nbEsc(r.feedback)}</small>` : ''}</span></div>`).join('')}</div>`;
+  const reqs = rqs('', '', '', rq.filter(r => whoseTime(r) !== OLD)) + rqs(OLD + ' ', ' · ' + rmYMD(d.prevOut) + ' 퇴실', ' rm-old', rq.filter(r => whoseTime(r) === OLD));
 
   const clean = !vacant ? '' : `<label class="rm-chk"><input type="checkbox" ${d.cleaning ? 'checked' : ''} onchange="toggleCleaning('${d.room}',this.checked)">청소 완료</label>`;
   const deal = d.status !== 'vacant' ? '' : `<button class="nt-go" style="margin-bottom:6px" onclick="closeRoom();openContractForm('${d.room}')">계약금 받음 적기</button>
@@ -968,8 +971,8 @@ function openReqEdit(id) {
   document.getElementById('reqStatusRow').style.display = 'block';
   document.getElementById('reqKindRow').style.display = 'none';   // 고치는 중엔 종류를 바꿀 수 없다
   const sel = document.getElementById('reqRoom');
-  const occupied = (_data?.rooms||[]).filter(r=>r.status!=='vacant').sort((a,b)=>a.room.localeCompare(b.room));
-  sel.innerHTML = '<option value="">호실 선택</option>' + occupied.map(rm=>`<option value="${rm.room}">${rm.room} (${rm.tenantName})</option>`).join('');
+  const list = (_data?.rooms||[]).filter(x=>x.status!=='vacant'||x.room===r.room).sort((a,b)=>a.room.localeCompare(b.room));   // 고치는 것의 방은 지금 비어 있어도 넣는다
+  sel.innerHTML = '<option value="">호실 선택</option>' + list.map(rm=>`<option value="${rm.room}">${rm.room} (${rm.status==='vacant'?'공실':rm.tenantName})</option>`).join('');
   sel.value = r.room;
   sel.disabled = true;
   document.getElementById('reqDate').value = r.date || '';
@@ -1086,9 +1089,9 @@ function openSchedEdit(id) {
   document.getElementById('scKindRow').style.display = 'none';    // 고치는 중엔 종류를 바꿀 수 없다
   document.getElementById('scStatusRow').style.display = 'block';
   const sel = document.getElementById('scRoom');
-  const occupied = (_data?.rooms||[]).filter(r => r.status !== 'vacant').sort((a,b)=>a.room.localeCompare(b.room));
+  const list = (_data?.rooms||[]).filter(r => r.status !== 'vacant' || r.room === sc.room).sort((a,b)=>a.room.localeCompare(b.room));   // 고치는 것의 방은 지금 비어 있어도 넣는다 — 안 넣으면 방 번호가 지워진 채 저장된다
   sel.innerHTML = '<option value="">건물 전체 (호실 없음)</option>' +
-    occupied.map(r => `<option value="${r.room}">${r.room} (${r.tenantName})</option>`).join('');
+    list.map(r => `<option value="${r.room}">${r.room} (${r.status === 'vacant' ? '공실' : r.tenantName})</option>`).join('');
   sel.value = sc.room || '';
   document.getElementById('scDate').value  = sc.date || '';
   document.getElementById('scTitle').value = sc.title || '';
@@ -1278,6 +1281,15 @@ function filterScheds(v, el) {
   renderRequests();
 }
 
+// 요청 · 일정이 그 방의 누구 때 것인지 (PC 의 _whoseFn 과 같은 규칙). 마지막 세입자가 나간 날(prevOut)은 PC 가 퇴실 기록에서 찾아 보낸다
+//   '이전 세입자 때' = 마지막 퇴실일까지 · '빈방일 때' = 그 뒤 지금 세입자가 들어오기 전 · '' = 지금 세입자 것이거나, 퇴실 기록이 없어 모름
+function whoseTime(x) {
+  const d = (_data.rooms || []).find(r => r.room === x.room);
+  if (!d || !d.prevOut || !x.date || (d.moveIn && x.date >= d.moveIn)) return '';
+  return x.date <= d.prevOut ? '이전 세입자 때' : d.moveIn && d.moveIn <= todayLocal() ? '빈방일 때' : '';
+}
+const whoseTag = x => { const w = whoseTime(x); return w ? `<span class="badge wt">${w}</span>` : ''; };
+
 const _daysTo = (from, to) => Math.round((new Date(to+'T00:00:00') - new Date(from+'T00:00:00')) / 86400000);
 
 function renderRequests() {
@@ -1292,7 +1304,7 @@ function renderRequests() {
           <span class="req-room">${r.room}</span>
           <span class="badge ${catColors[r.cat]||'bk'}">${r.cat||''}</span>
           <span class="badge ${statusColors[r.status]||'bb'}">${r.status}</span>
-          <span class="req-date">${r.date||''}</span>
+          <span class="req-date">${r.date||''}</span>${whoseTag(r)}
         </div>
         <div class="req-content">${r.content}</div>
         ${r.feedback ? `<div class="req-feedback">💬 ${r.feedback}</div>` : ''}
@@ -1334,7 +1346,7 @@ function renderRequests() {
             <span class="sc-date">${s.date||''}</span>
             <span class="badge ${s.room ? 'bb' : 'bp'}">${s.room || '건물 전체'}</span>
             <span class="badge ${done ? 'bg' : 'bb'}">${s.status||'예정'}</span>
-            ${past ? `<span class="badge br">${late}일 지남</span>` : ''}
+            ${past ? `<span class="badge br">${late}일 지남</span>` : ''}${whoseTag(s)}
           </div>
           <div class="sc-title">${s.title||''}</div>
           ${s.memo ? `<div class="sc-memo"><b>메모</b>${s.memo}</div>` : ''}
@@ -1346,12 +1358,14 @@ function renderRequests() {
 }
 
 // 어디에 보냈는지 이 폰에만 적어 둔다. toggle 이면 켜고 끄기.
-// 적는 값(at) = 「어느 글을 보냈나」 — 임대료 안내 · 정산 · 사진은 PC 가 올린 시각, 밀린 세대는 그때 금액. 그것이 바뀌면 다시 보낼 것으로 친다.
+// 적는 값(at) = 「어느 글을 보냈나」 — 임대료 안내 · 정산 · 사진은 PC 가 올린 시각, 밀린 세대는 「금액|밀리기 시작한 회차|PC 가 글을 보낸 때」. 그것이 바뀌면 다시 보낼 것으로 친다.
 // 보낸 날짜는 sent_day 에 따로 적는다(2026-12-23). 그 전에 보낸 것은 날짜가 없어 「보냄」으로만 보인다.
 function ntStore(key) { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; } }
+// 적어 둔 값 v 가 지금 글(at)의 것인가. 2026-12-23 앞에는 밀린 세대에 금액만 적었다(그것도 알아본다). PC 에서 「내리기」로 글만 거둔 것은 그대로로 친다.
+const ntSame = (v, at) => !!v && (!at || v === at || at.startsWith(v + '|') || (at.endsWith('|') && String(v).startsWith(at)));
 function billMarkSent(key, room, at, toggle) {
   const o = ntStore(key), days = ntStore('sent_day'), dk = key + '|' + room, now = new Date().toISOString();
-  if (toggle && o[room] && (!at || o[room] === at)) { delete o[room]; delete days[dk]; }
+  if (toggle && ntSame(o[room], at)) { delete o[room]; delete days[dk]; }
   else { o[room] = at || now; days[dk] = now; }
   Object.keys(days).forEach(k => { if (Date.parse(days[k]) < Date.now() - 365 * 864e5) delete days[k]; });   // 1년 지난 날짜는 버린다
   try { localStorage.setItem(key, JSON.stringify(o)); localStorage.setItem('sent_day', JSON.stringify(days)); } catch (e) {}
@@ -1470,15 +1484,17 @@ function copyRealtyLink() {
 //
 // ntGroups(칸) = [{ left, right: 목록 위 글, items: 줄들 }]
 //   한 줄 = { key, room, name, phone · tel, parts: 보낼 글(여러 통이면 여러 개), mk: 「보냄」을 적는 자리 [보관함, 이름, 값],
-//            sent: 지금 이 글로 보냈나, day: 마지막으로 보낸 날, can: 보낼 수 있나, short · long · tone: 주의할 것(줄 · 창 · 색) }
+//            sent: 지금 이 글로 보냈나, day: 마지막으로 보낸 날, can: 보낼 수 있나, short · long · tone: 주의할 것(줄 · 창 · 색),
+//            gone: 목록에서 지웠나 — 지울 때의 값 dv(= mk 의 셋째. 다 낸 것이면 뒤에 「|끝」)를 nt_del 에 적어 두고, 지금 것과 다르면 다시 나온다 }
 function ntGroups(kind) {
-  const rooms = _data.rooms || [];
+  const rooms = _data.rooms || [], del = ntStore('nt_del');
   const row = x => {
     const v = ntStore(x.mk[0])[x.mk[1]], at = x.mk[2], d = new Date(ntStore('sent_day')[x.mk[0] + '|' + x.mk[1]] || NaN);
     x.tel = String(x.phone || '').replace(/[^0-9+]/g, '');
-    x.sent = !!v && (!at || v === at);
+    x.sent = ntSame(v, at);
     x.day = v && !isNaN(d) ? `${d.getMonth() + 1}/${d.getDate()}` : '';
     x.can = !x.stop && (!!x.photo || !!x.tel);
+    x.dk = kind + '|' + x.mk[1]; x.dv = at + (x.stop ? '|끝' : ''); x.gone = !x.photo && ntSame(del[x.dk], x.dv);   // 사진은 저장소에서 바로 지운다(deleteNoticeImg)
     return x;
   };
   const sentOf = a => `${a.length}곳 중 ${a.filter(x => x.sent).length}곳 보냄`;
@@ -1494,9 +1510,11 @@ function ntGroups(kind) {
         : `안녕하세요 ${r.tenantName}님,\n${r.room}호 ${month}월 월세가 미납되어 있습니다.\n미납금: ${fmt(r.shortage)}\n납부 부탁드립니다.`;
       return row({ key: r.room, room: r.room, name: r.tenantName, phone: r.phone, parts: [text], pc, over,
         money: Number(r.shortage || 0), months: Number(r.unpaidCount || 0),
-        mk: ['late_sent', r.room + '|' + (r.moveIn || ''), String(Number(r.shortage || 0))] });   // 이름 대신 입주일로 사람을 가른다
+        // 이름 대신 입주일로 사람을 가른다. 값 = 금액 | 밀리기 시작한 회차 | PC 가 글을 보낸 때 — 다음 달에 같은 금액이 또 밀려도 새것으로 본다
+        mk: ['late_sent', r.room + '|' + (r.moveIn || ''), [Number(r.shortage || 0), (r.cycles || []).filter(c => c.due && !c.paid).map(c => c.start).sort()[0] || '-', r.msgAt].filter(v => v !== undefined).join('|')] });   // msgAt 은 PC #230 부터 온다
     }).sort((a, b) => b.over - a.over || b.months - a.months || b.money - a.money || a.room.localeCompare(b.room, 'ko', { numeric: true }));
-    return items.length ? [{ left: '오래 밀린 순서', right: '모두 ' + fmt(items.reduce((s, x) => s + x.money, 0)), items }] : [];
+    const on = items.filter(x => !x.gone), off = items.length - on.length;
+    return items.length ? [{ left: '오래 밀린 순서', right: (off ? `지운 ${off}곳 빼고 ` : '모두 ') + fmt(on.reduce((s, x) => s + x.money, 0)), items }] : [];
   }
 
   if (kind === 'bill') {
@@ -1565,27 +1583,54 @@ function renderNotice() {
   // 다 낸 사람의 「보냄」은 지운다 — 다음에 같은 금액이 또 밀렸을 때 이미 보낸 것처럼 보이지 않게
   const lo = ntStore('late_sent'), live = g.late.flatMap(x => x.items.map(y => y.mk[1])), gone = Object.keys(lo).filter(k => !live.includes(k));
   if (gone.length) { gone.forEach(k => delete lo[k]); try { localStorage.setItem('late_sent', JSON.stringify(lo)); } catch (e) {} }
+  // 이제 없는 글의 「지움」도 버린다(다 낸 사람 · 지난달 안내 · 30일 지난 정산)
+  const del = ntStore('nt_del'), has = Object.values(g).flat().flatMap(x => x.items.map(y => y.dk)), old = Object.keys(del).filter(k => !has.includes(k));
+  if (old.length && (_data.rooms || []).length) { old.forEach(k => delete del[k]); try { localStorage.setItem('nt_del', JSON.stringify(del)); } catch (e) {} }
 
   if (!document.getElementById('ntList')) document.getElementById('noticeBody').innerHTML = '<div class="nt-tabs" id="ntTabs"></div><div id="ntList"></div>';
-  const cnt = k => g[k].reduce((s, x) => s + x.items.length, 0) || '';
+  const cnt = k => g[k].reduce((s, x) => s + x.items.filter(y => !y.gone).length, 0) || '';
   ntPut(document.getElementById('ntTabs'), [['late', '밀린 세대'], ['bill', '월세 안내'], ['settle', '정산 안내'], ['realty', '부동산']]
     .map(([k, t]) => `<button${k === _ntTab ? ' class="on"' : ''} onclick="ntShow('${k}')">${t} ${cnt(k)}</button>`).join(''));
 
-  _ntRows = g[_ntTab].flatMap(x => x.items);
+  const late = _ntTab === 'late', on = g[_ntTab].map(x => ({ ...x, items: x.items.filter(y => !y.gone) })).filter(x => x.items.length), off = g[_ntTab].flatMap(x => x.items).filter(y => y.gone);
+  _ntRows = [...on.flatMap(x => x.items), ...off];   // 지운 것도 넣어 둔다 — 방 창의 「문자」(rmSms)가 여기서 찾는다
   let i = 0;
+  const clr = a => { const c = a.filter(ntDone), p = c.some(y => !y.sent); return c.length ? `<button class="nt-clr" onclick="ntClear()">보낸 것${p ? ' · 다 낸 것' : ''} ${c.length}곳 지우기</button>` : ''; };
   ntPut(document.getElementById('ntList'), _ntTab === 'realty'
     // 부동산이 보는 공개 화면 — 이 칸을 눌렀을 때만 연다. ?me = 방문 집계에 안 잡히는 주인용
     ? `<button class="nt-go" onclick="copyRealtyLink()">부동산용 링크 복사</button>
       <div class="nt-h" style="margin-top:18px"><span>부동산이 보는 화면</span></div>
       <iframe src="vacancy/?me&v=19" style="width:100%;height:700px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>`
-    : g[_ntTab].map(x => `<div class="nt-h"><span>${x.left}</span><span>${x.right}</span></div>
-      <div class="nt-list">${x.items.map(y => ntRowHtml(y, i++, _ntTab === 'late')).join('')}</div>`).join('')
-      || `<div class="empty" style="line-height:1.7">${{ late: '밀린 세대가 없습니다', bill: '보낼 월세 안내가 없습니다<br>PC 앱 「월 임대료 안내」에서 폰으로 보내면 여기에 나옵니다',
-        settle: '보낼 정산 안내가 없습니다<br>PC 앱에서 정산링크를 폰으로 보내면 여기에 나옵니다' }[_ntTab]}</div>`);
+    : (on.map(x => `<div class="nt-h"><span>${x.left}</span><span>${x.right}</span></div>${clr(x.items)}
+      <div class="nt-list">${x.items.map(y => ntRowHtml(y, i++, late)).join('')}</div>`).join('')
+      || `<div class="empty" style="line-height:1.7">${off.length ? '남은 것이 없습니다' : { late: '밀린 세대가 없습니다', bill: '보낼 월세 안내가 없습니다<br>PC 앱 「월 임대료 안내」에서 폰으로 보내면 여기에 나옵니다',
+        settle: '보낼 정산 안내가 없습니다<br>PC 앱에서 정산링크를 폰으로 보내면 여기에 나옵니다' }[_ntTab]}</div>`)
+      + (off.length ? `<div class="nt-mini"><button onclick="_ntOff=!_ntOff;renderNotice()">지운 것 ${off.length}곳 ${_ntOff ? '접기' : '보기'}</button></div>` : '')
+      + (off.length && _ntOff ? `<div class="nt-list nt-off">${off.map(y => ntRowHtml(y, i++, late)).join('')}</div>` : ''));
   ntSheet();
 }
 
-function ntShow(tab) { _ntTab = tab; renderNotice(); window.scrollTo(0, 0); }
+function ntShow(tab) { _ntTab = tab; _ntOff = false; renderNotice(); window.scrollTo(0, 0); }
+
+// ── 목록에서 지우기 (2026-12-23) ── 이 폰의 목록에서만 뺀다. 장부와 PC 가 보낸 것은 그대로다.
+function ntHide(list, on) {
+  const o = ntStore('nt_del');
+  list.forEach(x => { if (on) o[x.dk] = x.dv || '1'; else delete o[x.dk]; });
+  try { localStorage.setItem('nt_del', JSON.stringify(o)); } catch (e) {}
+  renderNotice();
+}
+const ntAgain = late => late ? '밀린 금액은 그대로이고, 금액이 바뀌거나 PC에서 글을 다시 보내면 또 나옵니다.' : 'PC에서 다시 보내면 또 나옵니다.';
+function ntDel() {   // 창의 「지우기」 · 「되살리기」
+  const x = ntItem(); if (!x) return;
+  if (!x.gone && !confirm(`${x.room} ${x.name}\n목록에서 지울까요?${x.can && !x.sent ? ' 아직 안 보낸 글입니다.' : ''}\n\n${ntAgain(_nt.kind === 'late')}`)) return;
+  closeNotice(); ntHide([x], !x.gone);
+}
+const ntDone = x => !x.gone && !x.photo && (x.sent || x.stop);   // 더 할 일이 없는 것 — 보냈거나, 올린 뒤 다 낸 세대
+function ntClear() {   // 「보낸 것 지우기」
+  const a = _ntRows.filter(ntDone), n = a.filter(x => x.sent).length; if (!a.length) return;
+  const what = [n && `보낸 것 ${n}곳`, a.length > n && `다 낸 것 ${a.length - n}곳`].filter(Boolean).join(', ');
+  if (confirm(`${what}을 목록에서 지울까요?\n\n${ntAgain(_ntTab === 'late')}`)) ntHide(a, true);
+}
 
 // ── 누르면 올라오는 창 ──
 function ntOpen(i) {
@@ -1610,7 +1655,7 @@ function ntSheet(fresh) {
     const sum = late ? `<div class="nt-sum nt-${x.over ? 'r' : 'a'}"><b>${fmt(x.money)}</b><small>${x.over ? (x.months ? x.months + '달 밀림' : '밀림') : '한 달 미만'}</small></div>`
       : x.photo ? `<div class="nt-sum"><b>${fmt(x.money)}</b><small>${x.up}</small></div>` : '';
     const sent = x.sent ? `<span class="nt-b">${x.day ? x.day + ' ' : ''}보냄</span>` : late && x.day ? `<span>지난번 ${x.day}</span>` : '';
-    const mini = `<div class="nt-mini"><button onclick="billMarkSent(...ntItem().mk, true)">${x.sent ? '보냄 표시 지우기' : '보냄 표시하기'}</button>${last}</div>`;
+    const mini = `<div class="nt-mini"><button onclick="billMarkSent(...ntItem().mk, true)">${x.sent ? '보냄 표시 빼기' : '보냄 표시하기'}</button>${last}</div>`;
     html = `<div class="nt-top"><div class="nt-who"><b>${nbEsc(ntNo(x.room))}</b><div>${nbEsc(x.name)}</div>${x.tel ? `<small>${nbEsc(x.phone)}</small>` : ''}</div>${sum}</div>
     <div class="nt-body">
       ${x.long ? `<div class="nt-warn nt-${x.tone}">${x.long}</div>` : ''}
@@ -1625,8 +1670,8 @@ function ntSheet(fresh) {
       <div class="nt-two"><button onclick="viewNoticeImg(_nt.key)">크게 보기</button><button class="del" onclick="deleteNoticeImg(_nt.key)">지우기</button></div>
       ${x.can && x.tel ? '<div class="nt-tip">공유 창에서 「메시지」를 고르고, 받는 사람 칸을 길게 눌러 붙여넣기 하세요. 번호는 복사돼 있습니다.</div>' : ''}`
       : `${x.can ? `<button class="nt-go" onclick="ntSend()">${no}문자 보내기</button>` : ''}
-      <div class="nt-two">${x.tel ? `<a href="tel:${x.tel}">전화</a>` : ''}<button onclick="copyMsg('ntText')">${no}글 복사</button></div>
-      ${x.can ? '<div class="nt-tip">누르면 폰의 문자 앱이 열립니다. 보내기는 거기서 누릅니다.</div>' : ''}`}
+      <div class="nt-two">${x.tel ? `<a href="tel:${x.tel}">전화</a>` : ''}<button onclick="copyMsg('ntText')">${no}글 복사</button><button${x.gone ? '' : ' class="del"'} onclick="ntDel()">${x.gone ? '되살리기' : '지우기'}</button></div>
+      ${x.gone ? '<div class="nt-tip">목록에서 지운 것입니다. 「되살리기」를 누르면 다시 나옵니다.</div>' : x.can ? '<div class="nt-tip">누르면 폰의 문자 앱이 열립니다. 보내기는 거기서 누릅니다.</div>' : ''}`}
       ${mini}</div>`;
   }
   const old = box.querySelector('.nt-body'), top = !fresh && old ? old.scrollTop : 0;
