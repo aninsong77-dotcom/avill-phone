@@ -1468,12 +1468,16 @@ function copyMsg(id) {
   } else { el.select(); document.execCommand('copy'); alert('복사됐습니다!'); }
 }
 
-// 부동산에게 보낼 링크(?me 없는 주소) 복사
+// 부동산에게 보낼 글 = PC 앱 「공실 안내 > 링크 복사」에서 골라 둔 문구 + 링크(?me 없는 주소). 글 안에 이미 링크가 있으면 또 붙이지 않는다(2026-12-23)
+function realtyText() {
+  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + 'vacancy/', m = _data.realtyMsg;
+  if (typeof m !== 'string') return `아느칸빌 공실 현황 (항상 최신)\n${url}`;   // PC #230 까지는 문구를 안 보낸다
+  return m.includes('/vacancy/') ? m : m ? m + '\n' + url : url;
+}
 function copyRealtyLink() {
-  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-  const text = `아느칸빌 공실 현황 (항상 최신)\n${base}vacancy/\n\n처음 한 번만 상호·담당자·연락처를 입력하시면 됩니다.`;
+  const text = realtyText();
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(text).then(() => alert('링크를 복사했습니다!')).catch(() => prompt('아래 주소를 복사하세요', text));
+    navigator.clipboard.writeText(text).then(() => alert('복사했습니다. 붙여넣으면 이렇게 나옵니다.\n\n' + text)).catch(() => prompt('아래 주소를 복사하세요', text));
   } else { prompt('아래 주소를 복사하세요', text); }
 }
 
