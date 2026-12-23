@@ -60,9 +60,6 @@ header h1{font-size:16px;font-weight:600}
 .modal-sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-height:88vh;overflow-y:auto;padding:20px 16px 32px}
 .modal-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
 .modal-title{font-size:17px;font-weight:700;margin-bottom:14px}
-.info-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
-.info-row:last-child{border-bottom:none}
-.info-lbl{color:var(--text2);font-size:12px}
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
 .bg{background:var(--green-bg);color:var(--green)}.ba{background:var(--amber-bg);color:var(--amber)}.br{background:var(--red-bg);color:var(--red)}.bk{background:#e8eff8;color:#6b7b95}
 .bb{background:var(--blue-bg);color:var(--blue)}.bp{background:#ebeff7;color:#4d6187}
@@ -185,6 +182,41 @@ textarea.ta-memo.ta-slim{min-height:46px}
 .nt-mini button{padding:10px;border:none;background:none;color:var(--text2);font-family:inherit;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .nt-gone{padding:20px 0 24px;text-align:center;font-size:16px;font-weight:700}
 .nt-gone span{display:block;margin-top:6px;font-size:13px;font-weight:400;color:var(--text2)}
+/* 방을 누르면 나오는 창 */
+.rm-act{display:flex;gap:8px;margin-bottom:14px}
+.rm-act > *{flex:1;padding:12px 0;border:1px solid #1d5fae;border-radius:10px;background:#1d5fae;color:#fff;font-family:inherit;font-size:15px;font-weight:700;line-height:1.4;text-align:center;text-decoration:none;cursor:pointer}
+.rm-act .line{background:#fff;color:#1d5fae}
+.rm-act .none{background:var(--bg);border-color:var(--border);color:var(--text3)}
+.rm-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 8px;font-size:14px;font-weight:700}
+.rm-h span{font-size:12.5px;font-weight:600;color:var(--text2)}
+.rm-card{margin-bottom:16px;padding:2px 12px;border:1px solid var(--border);border-radius:12px}
+.rm-li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid #e6edf6;font-size:14px}
+.rm-li:last-child{border-bottom:none}
+.rm-li > span:first-child{flex:none;font-size:13px;color:var(--text2)}
+.rm-li > span:last-child{min-width:0;text-align:right;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}
+.rm-li small{display:block;margin-top:1px;font-size:12.5px;font-weight:600}
+.rm-yr{display:flex;gap:8px;padding:5px 0}
+.rm-yr span{flex:none;width:32px;padding-top:3px;font-size:12px;font-weight:600;color:var(--text2)}
+.rm-yr div{flex:1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px 2px}
+.rm-yr i{height:23px;border:1px solid;border-radius:6px;font-style:normal;font-size:11px;font-weight:700;line-height:21px;text-align:center}
+.rm-ok{background:#1d5fae;border-color:#1d5fae!important;color:#fff}
+.rm-lt{background:#a9c7ea;border-color:#a9c7ea!important;color:#123a70}
+.rm-pt{background:var(--amber-bg);border-color:#c9a24a!important;color:var(--amber)}
+.rm-no{background:#c0392b;border-color:#c0392b!important;color:#fff}
+.rm-yt{background:#fff;border-color:var(--border)!important;color:var(--text3)}
+.rm-dk{display:flex;flex-wrap:wrap;gap:3px 11px;padding:6px 0 8px;font-size:11.5px;color:var(--text2)}
+.rm-dk i{display:inline-block;width:11px;height:11px;margin-right:4px;border:1px solid;border-radius:3px;vertical-align:-1px}
+.rm-tip{margin:-10px 2px 14px;font-size:12px;line-height:1.55;color:var(--text2);word-break:keep-all}
+.rm-more .rm-tip{margin:-4px 2px 8px}
+.rm-more{margin-bottom:16px}
+.rm-more summary{padding:4px 2px 10px;font-size:13.5px;font-weight:600;color:var(--blue);cursor:pointer}
+.rm-tb{width:100%;border-collapse:collapse;font-size:12px}
+.rm-tb th{padding:7px 4px;font-weight:600;color:var(--text2);text-align:right}
+.rm-tb td{padding:7px 4px;border-top:1px solid #e6edf6;text-align:right;white-space:nowrap}
+.rm-tb th:first-child,.rm-tb td:first-child{text-align:left}
+.rm-chk{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:13px 14px;border:1px solid var(--border);border-radius:12px;font-size:15px;font-weight:700;cursor:pointer}
+.rm-chk input{width:22px;height:22px;accent-color:#1d5fae}
+.rm-old,.rm-old .rm-li > span:last-child{background:#f3f6fb;color:var(--text2)}
 </style>
 </head>
 <body>
@@ -777,244 +809,93 @@ function renderRooms() {
     html += '</div>';
   });
   document.getElementById('roomsBody').innerHTML = html;
+  rmSheet();   // 창이 열려 있으면 그 안도 새 자료로
 }
+
+// ── 방을 누르면 나오는 창 ──
+let _rm = null;   // 열린 방
+const rmKind = d => ({ overdue: 'late', unpaid: 'late', contract: 'soon', upcoming: 'soon' })[d.status] || d.status;
+// 색은 PC 가 계산해 보낸 등급을 그대로 쓴다: unpaid 한 달치 미만 · overdue 한 달치 이상 · danger 두 달치 이상
+const rmTone = d => rmKind(d) === 'late' && ['unpaid', 'overdue', 'danger'].includes(d.arrearLevel) ? d.arrearLevel : d.status;
+const rmMan = n => n < 10000 ? fmt(n) : (n < 1000000 ? Math.round(n / 1000) / 10 : Math.round(n / 10000)).toLocaleString('ko-KR') + '만';   // 백만 원부터는 만 원 단위로 — 정확한 금액은 창에 나온다
+const rmMD = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : '';
+const rmYMD = s => s ? `${s.slice(0, 4)}.${+s.slice(5, 7)}.${+s.slice(8, 10)}` : '';
+const rmSoon = d => d.status === 'contract' ? '계약중' : rmMD(d.moveIn) + ' 입주';
 
 function openRoom(room) {
-  if (!_data || !_data.rooms) return;
-  const d = _data.rooms.find(r => r.room === room);
-  if (!d) return;
-  const stBadge = {
-    paid:    `<span class="badge bg">✓ 납부완료</span>`,
-    unpaid:  `<span class="badge ba">미납</span>`,
-    overdue: `<span class="badge br">연체</span>`,
-    vacant:  '',
-    contract:`<span class="badge" style="background:#f3f8fe;color:#1d5fae">🔖 계약중</span>`,
-    free:    `<span class="badge" style="background:#eef2f8;color:#4d6187">💜 무임거주</span>`
-  }[d.status] || '';
-  const reqs = (_data.requests || []).filter(r => r.room === room).sort((a,b) => (b.date||'').localeCompare(a.date||''));
-  const statusColors = {접수:'bb',진행중:'bp',완료:'bg'};
-  const reqHtml = reqs.length ? reqs.map(r => `
-    <div style="background:var(--bg);border-radius:8px;padding:9px 10px;margin-bottom:7px">
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
-        <span class="badge ${statusColors[r.status]||'bb'}">${r.status}</span>
-        <span style="font-size:11px;color:var(--text3)">${r.date||''}</span>
-      </div>
-      <div style="font-size:13px">${r.content}</div>
-      ${r.feedback ? `<div style="font-size:12px;color:var(--text2);margin-top:5px;padding:6px 8px;background:var(--surface);border-radius:6px">💬 ${r.feedback}</div>` : ''}
-    </div>`).join('') : '<div style="font-size:12px;color:var(--text3);padding:6px 0">요청사항 없음</div>';
-
-  // ── 보증금 현황 ──
-  const depPaid   = Number(d.depPaid   || 0);
-  const depTarget = Number(d.depTarget || 0);
-  const depShort  = Math.max(0, depTarget - depPaid);
-  const depPct    = depTarget > 0 ? Math.min(100, depPaid / depTarget * 100) : 0;
-  const depHtml   = depTarget > 0 ? `
-    <div class="section-title">🔒 보증금 현황</div>
-    <div style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div class="info-row">
-        <span class="info-lbl">실입금 / 목표</span>
-        <span style="font-weight:600;color:#4d6187">${fmtS(depPaid)} / ${fmtS(depTarget)}</span>
-      </div>
-      <div class="info-row" style="border-bottom:none">
-        <span class="info-lbl">상태</span>
-        <span style="font-weight:600;color:${depShort > 0 ? 'var(--amber)' : 'var(--green)'}">${depShort > 0 ? fmtS(depShort) + ' 부족' : '완납 ✓'}</span>
-      </div>
-      <div style="margin-top:10px;height:16px;background:var(--border);border-radius:8px;overflow:hidden;position:relative">
-        <div style="position:absolute;left:0;top:0;height:100%;width:${depPct.toFixed(1)}%;background:#4d6187"></div>
-        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff">${Math.round(depPct)}%</div>
-      </div>
-    </div>` : '';
-
-  // ── 월세 현황 + 진행바 ──
-  const totalRentPaid = Number(d.totalRentPaid || 0);
-  const totalRequired = Number(d.totalRequired || 0);
-  const leftover      = Number(d.leftover      || 0);
-  const rentPct       = totalRequired > 0 ? Math.min(100, totalRentPaid / totalRequired * 100) : 0;
-  const rentHtml = d.status !== 'free' && totalRequired > 0 ? `
-    <div class="section-title">🔄 월세 현황</div>
-    <div style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div class="info-row">
-        <span class="info-lbl">입금 / 의무</span>
-        <span style="font-weight:600;color:var(--green)">${fmtS(totalRentPaid)} / ${fmtS(totalRequired)}</span>
-      </div>
-      <div class="info-row" style="border-bottom:none">
-        <span class="info-lbl">${leftover > 0.5 ? '선납금' : '미납금'}</span>
-        <span style="font-weight:600;color:${leftover > 0.5 ? 'var(--blue)' : d.shortage > 0 ? 'var(--red)' : 'var(--green)'}">
-          ${leftover > 0.5 ? fmtS(leftover) : d.shortage > 0 ? fmtS(d.shortage) : '없음 ✓'}
-        </span>
-      </div>
-      <div style="margin-top:10px;height:16px;background:var(--border);border-radius:8px;overflow:hidden;position:relative">
-        <div style="position:absolute;left:0;top:0;height:100%;width:${rentPct.toFixed(1)}%;background:var(--green)"></div>
-        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff">${Math.round(rentPct)}%</div>
-      </div>
-    </div>` : '';
-
-  // ── 납부내역 (회차 테이블, <details> 접기/펼치기) ──
-  const cycles  = Array.isArray(d.cycles) ? d.cycles : [];
-  const todaySt = todayLocal();
-  const fmtMD   = s => { if(!s) return '-'; const p=s.split('-'); return `${+p[1]}.${+p[2]}`; };
-  const todayDay = parseInt(todaySt.slice(8));
-  // 지금 미납으로 세는 회차인가 — PC 가 보낸 c.due(납부일 다음 날부터) 를 쓴다.
-  // 옛 PC 가 보낸 자료(c.due 없음)는 예전 식으로 판단한다.
-  const isDue = c => {
-    if (typeof c.due === 'boolean') return c.due;
-    if (c.start > todaySt) return false;
-    const isCur = c.end >= todaySt;
-    if (isCur && todayDay < parseInt(c.start.slice(8))) return false;
-    return true;
-  };
-  const cycleRows = cycles.map((c, i) => {
-    let stTxt, rowBg = '';
-    if      (c.paid && c.late)          { stTxt = `<span style="color:#6f84a3;font-weight:700">✓</span>`;      rowBg = '#ffffff'; }
-    else if (c.paid)                    { stTxt = `<span style="color:var(--green);font-weight:700">✓</span>`;   rowBg = 'var(--green-bg)'; }
-    else if (!isDue(c))                 { stTxt = `<span style="color:var(--text3)">⋯</span>`; }
-    else if (c.collected > 0)           { stTxt = `<span style="color:var(--amber);font-weight:700">△</span>`;   rowBg = 'var(--amber-bg)'; }
-    else                                { stTxt = `<span style="color:var(--red);font-weight:700">✗</span>`;     rowBg = 'var(--red-bg)'; }
-    return `<tr style="background:${rowBg};border-top:1px solid var(--border)">
-      <td style="padding:5px 8px;font-size:11px;color:var(--text2);white-space:nowrap">${i+1}회&nbsp;${fmtMD(c.start)}~${fmtMD(c.end)}</td>
-      <td style="padding:5px 8px;text-align:right;font-size:11px">${fmtS(c.required)}</td>
-      <td style="padding:5px 8px;text-align:right;font-size:11px;color:${c.directCollected > 0 ? 'var(--green)' : 'var(--text3)'}">${c.directCollected > 0 ? fmtS(c.directCollected) : '-'}</td>
-      <td style="padding:5px 8px;text-align:center">${stTxt}${c.shortage > 0 ? `<div style="font-size:9px;color:var(--red)">${fmtS(c.shortage)}</div>` : ''}</td>
-    </tr>`;
-  }).join('');
-  const cyclesHtml = cycles.length && d.status !== 'free' ? `
-    <details style="margin-bottom:14px">
-      <summary style="cursor:pointer;padding:10px 0;font-size:13px;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border)">
-        🗓 납부내역 (${cycles.length}회차)
-      </summary>
-      <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:10px">
-        <table style="width:100%;border-collapse:collapse">
-          <thead><tr style="background:var(--bg)">
-            <th style="padding:6px 8px;text-align:left;font-size:11px;color:var(--text3);font-weight:600">기간</th>
-            <th style="padding:6px 8px;text-align:right;font-size:11px;color:var(--text3);font-weight:600">월세</th>
-            <th style="padding:6px 8px;text-align:right;font-size:11px;color:var(--text3);font-weight:600">입금</th>
-            <th style="padding:6px 8px;text-align:center;font-size:11px;color:var(--text3);font-weight:600">상태</th>
-          </tr></thead>
-          <tbody>${cycleRows}</tbody>
-        </table>
-      </div>
-    </details>` : '';
-
-  // ── 입금 내역 (통장을 다시 안 봐도 되게: 입금일·입금자명·금액·어느 달로 갔는지) ──
-  const pays = d.pays || [];
-  const payRows = pays.map(p => {
-    const dd = p.d ? `${+p.d.slice(5,7)}.${+p.d.slice(8,10)}` : '-';
-    const yy = p.d ? p.d.slice(2,4) : '';
-    let used;
-    // 복비 대납 = 세입자가 부동산에 대신 내고 그만큼 덜 보낸 돈. 통장엔 안 찍혔지만
-    // 월세는 받은 것으로 치므로 목록에는 남기되, 통장 내역과 헷갈리지 않게 표시한다.
-    if (p.fee) used = `<span style="color:var(--text3)">복비 대납 (통장에 안 찍힘)</span>`;
-    else if (p.pre) used = `<span style="color:#4d6187">월세 계산에서 빠짐 (계약 전)</span>`;
-    else if (!p.u || !p.u.length) used = `<span style="color:var(--blue)">아직 배정 안 됨</span>`;
-    else used = p.u.map(u => `<span style="color:${u.late?'#b9770f':'var(--text2)'};white-space:nowrap">${+u.ym.slice(5,7)}월분${p.u.length>1?' '+fmtS(u.amount):''}</span>`).join(' · ');
-    return `<tr style="border-top:1px solid var(--border);${(p.pre||p.fee)?'opacity:.6':''}">
-      <td style="padding:5px 8px;font-size:11px;white-space:nowrap">${yy}.${dd}</td>
-      <td style="padding:5px 8px;font-size:11px;color:var(--text2)">${p.n || '-'}</td>
-      <td style="padding:5px 8px;text-align:right;font-size:11px;color:var(--green);font-weight:600;white-space:nowrap">${fmtS(p.a)}</td>
-      <td style="padding:5px 8px;font-size:10px;line-height:1.6">${used}</td>
-    </tr>`;
-  }).join('');
-  const paysHtml = pays.length && d.status !== 'free' ? `
-    <details style="margin-bottom:14px">
-      <summary style="cursor:pointer;padding:10px 0;font-size:13px;font-weight:700;color:var(--text2);border-bottom:1px solid var(--border)">
-        💳 입금 내역 (${pays.length}건)
-      </summary>
-      <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:10px">
-        <table style="width:100%;border-collapse:collapse">
-          <thead><tr style="background:var(--bg)">
-            <th style="padding:6px 8px;text-align:left;font-size:11px;color:var(--text3);font-weight:600">입금일</th>
-            <th style="padding:6px 8px;text-align:left;font-size:11px;color:var(--text3);font-weight:600">입금자</th>
-            <th style="padding:6px 8px;text-align:right;font-size:11px;color:var(--text3);font-weight:600">금액</th>
-            <th style="padding:6px 8px;text-align:left;font-size:11px;color:var(--text3);font-weight:600">어느 달로</th>
-          </tr></thead>
-          <tbody>${payRows}</tbody>
-        </table>
-      </div>
-      <div style="font-size:10px;color:var(--text3);line-height:1.7;padding:8px 2px 0">
-        밀린 달부터 채워지므로 입금한 달과 다를 수 있습니다.
-        <span style="color:#b9770f">주황</span>은 두 달 이상 지나 채워진 달입니다.
-      </div>
-    </details>` : '';
-
-  // ── 회차 슬롯 도트 ──
-  const dotsHtml = cycles.length && d.status !== 'free' ? (() => {
-    const unpaidTotal = cycles.filter(c=>isDue(c)&&c.shortage>0).length;
-    let h = `<div style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:8px">
-        <div style="display:flex;gap:8px;font-size:10px;color:var(--text3);flex-wrap:wrap">
-          <span style="font-weight:600;color:var(--text2);font-size:11px">회차 슬롯</span>
-          <span><span style="color:var(--green)">●</span>완납</span>
-          <span><span style="color:var(--amber)">△</span>부분</span>
-          <span><span style="color:var(--red)">✗</span>미납</span>
-          <span><span style="color:var(--text3)">○</span>예정</span>
-        </div>
-        <div style="font-size:11px"><b>${cycles.length}개월</b>${unpaidTotal>0?` · <b style="color:var(--red)">${unpaidTotal}달 미납</b>`:' · <span style="color:var(--green)">미납 없음 ✓</span>'}</div>
-      </div>`;
-    for (let yi=0; yi*12<cycles.length; yi++) {
-      const group = cycles.slice(yi*12, yi*12+12);
-      const unpaidG = group.filter(c=>isDue(c)&&c.shortage>0).length;
-      h += `<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:6px">
-        <div style="min-width:34px;text-align:right;flex-shrink:0;padding-top:2px">
-          <div style="font-size:10px;font-weight:700;color:var(--text2)">${yi+1}년차</div>
-          ${unpaidG>0?`<div style="font-size:9px;color:var(--red)">${unpaidG}미납</div>`:''}
-        </div>
-        <div style="display:flex;gap:3px;flex-wrap:wrap">`;
-      group.forEach((c,ci) => {
-        const due = isDue(c);
-        let dc,ds;
-        if(c.paid && c.late){dc='#7fa8d6';ds='●';}
-        else if(c.paid){dc='var(--green)';ds='●';}
-        else if(!due){dc='#b4c2d6';ds='○';}
-        else if(c.collected>0){dc='var(--amber)';ds='△';}
-        else{dc='var(--red)';ds='✗';}
-        const idx = yi*12+ci+1;
-        h += `<div style="display:flex;flex-direction:column;align-items:center;gap:1px">
-          <div style="width:22px;height:22px;border-radius:50%;background:${dc};display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:700">${ds}</div>
-          <div style="font-size:8px;color:var(--text3)">${idx}</div>
-        </div>`;
-      });
-      h += '</div></div>';
-    }
-    h += '</div>';
-    return h;
-  })() : '';
-
-  document.getElementById('roomModalContent').innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
-      <div><div class="modal-title" style="margin-bottom:4px">${room}</div><div style="font-size:15px;font-weight:600">${d.tenantName||'공실'}</div></div>
-      <div>${stBadge}${d.shortage > 0 ? `<div style="font-size:12px;color:var(--red);margin-top:4px">미납 ${fmt(d.shortage)}</div>` : ''}
-        ${d._pending ? `<div style="font-size:10px;color:var(--text3);margin-top:4px">노트북 앱을 열면 반영됩니다</div>` : ''}</div>
-    </div>
-    <div style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div class="info-row"><span class="info-lbl">전화번호</span><span>${d.phone||'-'}</span></div>
-      <div class="info-row"><span class="info-lbl">월세</span><span>${d.rent ? fmt(d.rent) : '-'}</span></div>
-      <div class="info-row"><span class="info-lbl">보증금</span><span>${d.deposit ? fmt(d.deposit) : '-'}</span></div>
-      <div class="info-row"><span class="info-lbl">입주일</span><span>${d.moveIn||'-'}</span></div>
-      <div class="info-row"><span class="info-lbl">계약종료일</span><span>${d.leaseEnd||'-'}</span></div>
-      ${d.memo ? `<div class="info-row"><span class="info-lbl">메모</span><span style="font-size:12px">${d.memo}</span></div>` : ''}
-    </div>
-    ${depHtml}
-    ${rentHtml}
-    ${dotsHtml}
-    ${cyclesHtml}
-    ${paysHtml}
-    ${d.status === 'vacant' ? `
-      <div style="background:#f3f8fe;border:1px solid #8fb4de;border-radius:10px;padding:12px;margin-bottom:14px">
-        <div style="font-size:13px;font-weight:700;color:#1d5fae;margin-bottom:6px">🔖 계약금을 받으셨나요?</div>
-        <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px">
-          여기 적어두면 노트북 앱에 「계약중」 세대로 바로 생깁니다.<br>
-          월세·보증금 같은 조건은 나중에 채우면 됩니다.
-        </div>
-        <button onclick="openContractForm('${room}')" style="width:100%;padding:11px;border:none;border-radius:8px;background:#1d5fae;color:#fff;font-size:14px;font-weight:600;font-family:inherit">계약금 받음 적기</button>
-      </div>` : ''}
-    <div class="section-title">요청사항</div>
-    ${reqHtml}
-  `;
-  document.getElementById('roomModal').classList.add('open'); autoGrowIn();
+  _rm = room;
+  document.getElementById('roomModal').classList.add('open');
+  rmSheet(true);
+}
+function closeRoom() { _rm = null; document.getElementById('roomModal').classList.remove('open'); }
+function closeRoomModal(e) { if (e.target === document.getElementById('roomModal')) closeRoom(); }
+// 밀린 방은 공지와 같은 창에서 글을 보고 보낸다(「보냄」도 함께 적힌다)
+function rmSms(room) {
+  _ntTab = 'late'; renderNotice();
+  const i = _ntRows.findIndex(x => x.room === room); if (i < 0) return;
+  closeRoom(); ntOpen(i);
 }
 
-function closeRoomModal(e) {
-  if (e.target === document.getElementById('roomModal')) document.getElementById('roomModal').classList.remove('open');
+// 창 안을 그린다. 자료가 새로 오면 renderRooms 가 다시 부르므로 늘 지금 금액이 보인다.
+function rmSheet(fresh) {
+  if (!_rm || !_data) return;
+  const d = (_data.rooms || []).find(r => r.room === _rm) || { room: _rm, status: 'vacant' };
+  const kind = rmKind(d), vacant = kind === 'vacant', free = kind === 'free', late = kind === 'late', over = late && rmTone(d) !== 'unpaid';
+  const tel = String(d.phone || '').replace(/[^0-9+]/g, ''), li = (k, v) => v ? `<div class="rm-li"><span>${k}</span><span>${v}</span></div>` : '';
+
+  const left = d.moveIn ? _daysTo(todayLocal(), d.moveIn) : 0;
+  const sum = late ? `<div class="nt-sum nt-${over ? 'r' : 'a'}"><b>${fmt(d.shortage)}</b><small>${over ? (d.unpaidCount ? d.unpaidCount + '달 ' : '') + '밀림' : '한 달 미만'}</small></div>`
+    : `<div class="nt-sum"><b class="nt-b">${{ paid: '다 냄', free: '무임', vacant: '공실', soon: rmSoon(d) }[kind] || ''}</b><small>${
+      kind === 'paid' && d.leftover > 0.5 ? '미리 낸 돈 ' + fmt(d.leftover) : d.status === 'upcoming' && left > 0 ? left + '일 남음' : ''}</small></div>`;
+
+  const act = vacant ? '' : `<div class="rm-act">${tel
+      ? `<a href="tel:${tel}">전화</a>${late && d.tenantName ? `<button onclick="rmSms('${d.room}')">문자</button>` : `<a href="sms:${tel}">문자</a>`}` : '<span class="none">번호 없음</span>'}
+      <button class="line" onclick="closeRoom();openReqForm('${d.room}')">요청 적기</button></div>`;
+
+  // 보증금: 다 받았는지, 덜 받았으면 얼마 남았는지
+  const dp = Number(d.depPaid || 0), dt = Number(d.depTarget || 0);
+  const dep = !dt ? (d.deposit ? fmt(d.deposit) : '') : fmt(dt) + (dp >= dt ? '<small class="nt-b">다 받음</small>' : `<small class="nt-a">${dp ? fmt(dp) + ' 받음 · ' + fmt(dt - dp) + ' 남음' : '받은 기록 없음'}</small>`);
+  const info = vacant ? '' : `<div class="rm-card">${li('월세', d.rent ? fmt(d.rent) : '')}${li('보증금', dep)}
+      ${li('계약', d.moveIn || d.leaseEnd ? (rmYMD(d.moveIn) || '들어오는 날 안 적힘') + ' ~ ' + (rmYMD(d.leaseEnd) || '끝나는 날 안 적힘') : '')}${li('전화번호', nbEsc(d.phone || ''))}${li('메모', nbEsc(d.memo || ''))}</div>`;
+
+  // 달마다 냈는지 — 지금 밀린 것으로 세는 달인지는 PC 가 보낸 due(납부일 다음 날부터)를 쓴다. 옛 자료만 예전 식으로 판단한다.
+  const cy = free ? [] : Array.isArray(d.cycles) ? d.cycles : [], td = todayLocal();
+  const due = c => typeof c.due === 'boolean' ? c.due : !(c.start > td) && !(c.end >= td && +td.slice(8) < +c.start.slice(8));
+  const st = c => c.paid ? (c.late ? 'lt' : 'ok') : !due(c) ? 'yt' : c.collected > 0 ? 'pt' : 'no';
+  const won = n => Number(n || 0).toLocaleString('ko-KR'), years = {}; cy.forEach(c => (years[c.start.slice(0, 4)] = years[c.start.slice(0, 4)] || []).push(c));
+  const NAME = { ok: '냄', lt: '늦게 냄', pt: '일부만 냄', no: '안 냄', yt: '아직' };
+  const months = !cy.length ? '' : `<div class="rm-h">달마다 냈는지${d.totalRequired > 0 ? `<span>낸 돈 ${rmMan(d.totalRentPaid)} / 낼 돈 ${rmMan(d.totalRequired)}</span>` : ''}</div>
+    <div class="rm-card">${Object.keys(years).sort().map(y => `<div class="rm-yr"><span>${y}</span><div>${years[y].map(c => `<i class="rm-${st(c)}" style="grid-column:${+c.start.slice(5, 7)}">${+c.start.slice(5, 7)}</i>`).join('')}</div></div>`).join('')}
+      <div class="rm-dk">${Object.keys(NAME).filter(k => cy.some(c => st(c) === k)).map(k => `<span><i class="rm-${k}"></i>${NAME[k]}</span>`).join('')}</div></div>
+    <details class="rm-more"><summary>달마다 금액으로 보기</summary><div class="rm-tip">들어온 돈은 밀린 달부터 채웁니다. 그래서 그달에 들어왔어도 모자랄 수 있습니다.</div>
+      <div style="overflow-x:auto"><table class="rm-tb"><tr><th>기간</th><th>월세(원)</th><th>그달 입금</th><th>모자란 돈</th></tr>
+      ${cy.slice().reverse().map(c => `<tr><td>${c.start.slice(2, 4)}.${rmMD(c.start)} ~ ${rmMD(c.end)}</td><td>${won(c.required)}</td><td>${c.directCollected > 0 ? won(c.directCollected) : '-'}</td><td class="nt-${st(c) === 'pt' ? 'a' : 'r'}">${due(c) && c.shortage > 0 ? won(c.shortage) : ''}</td></tr>`).join('')}</table></div></details>`;
+
+  // 입금 — 최근 세 건만 펼치고 나머지는 접어 둔다. 어느 달 월세로 갔는지도 적는다
+  const pays = free ? [] : d.pays || [];
+  const used = p => p.fee ? '복비로 대신 냄 (통장에 안 찍힘)' : p.pre ? '계약 전 입금 · 월세에서 빠짐' : !p.u || !p.u.length ? '아직 어느 달인지 안 정해짐'
+    : p.u.map(u => `${+u.ym.slice(5, 7)}월분${p.u.length > 1 ? ' ' + rmMan(u.amount) : ''}`).join(' · ');
+  const pay = p => `<div class="rm-li"><span>${rmYMD(p.d) || '-'}<small>${used(p)}</small></span><span>${fmt(p.a)}<small style="font-weight:400;color:var(--text2)">${nbEsc(p.n || '')}</small></span></div>`;
+  const paid = !pays.length ? '' : `<div class="rm-h">월세 입금<span>${pays.length >= 60 ? '최근 60' : pays.length}건</span></div><div class="rm-card">${pays.slice(0, 3).map(pay).join('')}</div>
+    <div class="rm-tip">밀린 달부터 채워서, 들어온 달과 다를 수 있습니다.</div>
+    ${pays.length > 3 ? `<details class="rm-more"><summary>나머지 ${pays.length - 3}건 보기</summary><div class="rm-card">${pays.slice(3).map(pay).join('')}</div></details>` : ''}`;
+
+  // 요청 — 이전 세입자가 살 때 적은 것은 따로 모은다. 마지막 세입자가 나간 날(prevOut)은 PC 가 퇴실 기록에서 찾아 보낸다
+  const rq = (_data.requests || []).filter(r => r.room === d.room).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const before = r => !!d.prevOut && !!r.date && r.date <= d.prevOut && !(d.moveIn && r.date >= d.moveIn);
+  const rqs = (t, end, cls, list) => !list.length ? '' : `<div class="rm-h">${t}<span>${list.length}건${end}</span></div><div class="rm-card${cls}">${list.map(r => `<div class="rm-li"><span style="width:70px">${rmYMD(r.date)}<small class="${r.status === '완료' ? '' : 'nt-b'}">${nbEsc(r.status || '')}</small></span><span style="text-align:left;flex:1;font-weight:400">${nbEsc(r.content || '')}${r.feedback ? `<small style="font-weight:400;color:var(--text2)">${nbEsc(r.feedback)}</small>` : ''}</span></div>`).join('')}</div>`;
+  const reqs = rqs('요청', '', '', rq.filter(r => !before(r))) + rqs('이전 세입자 때 요청', ' · ' + rmYMD(d.prevOut) + ' 퇴실', ' rm-old', rq.filter(before));
+
+  const clean = !vacant ? '' : `<label class="rm-chk"><input type="checkbox" ${d.cleaning ? 'checked' : ''} onchange="toggleCleaning('${d.room}',this.checked)">청소 완료</label>`;
+  const deal = d.status !== 'vacant' ? '' : `<button class="nt-go" style="margin-bottom:6px" onclick="closeRoom();openContractForm('${d.room}')">계약금 받음 적기</button>
+    <div class="nt-tip" style="margin:0 0 16px">적어 두면 PC 앱에 「계약중」 세대로 생깁니다. 월세와 보증금은 나중에 채워도 됩니다.</div>`;
+
+  const box = document.getElementById('roomModalContent'); if (fresh) box._html = null;   // 열 때는 늘 새로 그린다 — 체크 칸이 옛 모습으로 남지 않게
+  const open = [...box.querySelectorAll('details')].map(x => x.open);
+  if (!ntPut(box, `<div class="nt-top"><div class="nt-who"><b>${ntNo(d.room)}</b><div>${nbEsc(d.tenantName || '')}</div>${d._pending ? '<small>PC 앱을 열면 장부에 들어갑니다</small>' : ''}</div>${sum}</div>
+    ${act}${clean}${deal}${info}${months}${paid}${reqs}<div class="nt-two"><button onclick="closeRoom()">닫기</button></div>`)) return;
+  if (!fresh) box.querySelectorAll('details').forEach((x, i) => { x.open = !!open[i]; });
+  else box.parentElement.scrollTop = 0;
 }
 
 async function toggleCleaning(room, checked) {
