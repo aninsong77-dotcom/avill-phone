@@ -195,6 +195,10 @@ textarea.ta-memo.ta-slim{min-height:46px}
 .rm-li > span:first-child{flex:none;font-size:13px;color:var(--text2)}
 .rm-li > span:last-child{min-width:0;text-align:right;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}
 .rm-li small{display:block;margin-top:1px;font-size:12.5px;font-weight:600}
+/* 입금 줄 — 달치가 많으면 왼쪽이 토막째로 줄을 바꾸고, 금액 칸은 눌리지 않는다 */
+.rm-pay > span:first-child{flex:1;min-width:0}
+.rm-pay > span:last-child{flex:none;max-width:48%}
+.rm-pay small span{white-space:nowrap}
 .rm-yr{display:flex;gap:8px;padding:5px 0}
 .rm-yr span{flex:none;width:32px;padding-top:3px;font-size:12px;font-weight:600;color:var(--text2)}
 .rm-yr div{flex:1;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px 2px}
@@ -874,8 +878,8 @@ function rmSheet(fresh) {
   // 입금 — 최근 세 건만 펼치고 나머지는 접어 둔다. 어느 달 월세로 갔는지도 적는다
   const pays = free ? [] : d.pays || [];
   const used = p => p.fee ? '복비로 대신 냄 (통장에 안 찍힘)' : p.pre ? '계약 전 입금 · 월세에서 빠짐' : !p.u || !p.u.length ? '아직 어느 달인지 안 정해짐'
-    : p.u.map(u => `${+u.ym.slice(5, 7)}월분${p.u.length > 1 ? ' ' + rmMan(u.amount) : ''}`).join(' · ');
-  const pay = p => `<div class="rm-li"><span>${rmYMD(p.d) || '-'}<small>${used(p)}</small></span><span>${fmt(p.a)}<small style="font-weight:400;color:var(--text2)">${nbEsc(p.n || '')}</small></span></div>`;
+    : p.u.map((u, i) => `<span>${+u.ym.slice(5, 7)}월분${p.u.length > 1 ? ' ' + rmMan(u.amount) : ''}${i < p.u.length - 1 ? ' ·' : ''}</span>`).join(' ');
+  const pay = p => `<div class="rm-li rm-pay"><span>${rmYMD(p.d) || '-'}<small>${used(p)}</small></span><span>${fmt(p.a)}<small style="font-weight:400;color:var(--text2)">${nbEsc(p.n || '')}</small></span></div>`;
   const paid = !pays.length ? '' : `<div class="rm-h">월세 입금<span>${pays.length >= 60 ? '최근 60' : pays.length}건</span></div><div class="rm-card">${pays.slice(0, 3).map(pay).join('')}</div>
     <div class="rm-tip">밀린 달부터 채워서, 들어온 달과 다를 수 있습니다.</div>
     ${pays.length > 3 ? `<details class="rm-more"><summary>나머지 ${pays.length - 3}건 보기</summary><div class="rm-card">${pays.slice(3).map(pay).join('')}</div></details>` : ''}`;
