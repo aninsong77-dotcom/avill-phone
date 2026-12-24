@@ -61,6 +61,13 @@ html{scroll-padding:60px 0 calc(66px + env(safe-area-inset-bottom))}  /* 글자 
 .room-card.unpaid .room-status{color:var(--amber)}
 .room-card.overdue .room-status{color:var(--red)}
 .room-card.vacant .room-status{color:var(--text3)}
+/* 계약이 언제 끝나는지(2026-12-24) — 비어 있던 오른쪽을 쓴다: 방 번호 옆에 묵시적 갱신, 월세 · 납부 줄 옆에 만료일 */
+.rc-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 5px}
+.rc-row > :first-child{min-width:0}
+.rc-roll{flex:none;padding:1px 5px;border:1px solid #a9bcd8;border-radius:6px;background:#fff;color:#27457a;font-size:10.5px;font-weight:700;line-height:1.5;white-space:nowrap}
+.rc-l,.rc-d{flex:none;margin-left:auto;white-space:nowrap;font-size:11px;color:var(--text2)}
+.rc-d{font-size:12px;font-weight:700}
+.rc-d.no{font-size:11px;font-weight:400}
 .clean-label{display:flex;align-items:center;gap:4px;font-size:11px;margin-top:6px;cursor:pointer;color:var(--text2)}
 .clean-label input{accent-color:var(--green);cursor:pointer;width:14px;height:14px}
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:flex-end;justify-content:center}
@@ -723,12 +730,8 @@ function buildTodayList() {
         title: `${who} · 통지 기한이 지났습니다`,
         sub: `이대로 두면 묵시적 갱신이 됩니다 · 계약 종료 ${r.leaseEnd || ''}`,
         level: 'red' });
-    } else if (n.state === 'rolling') {
-      list.push({ icon: '📄', kind: '계약',
-        title: `${who} · 묵시적 갱신 중`,
-        sub: `계약 종료일 ${r.leaseEnd || ''} 이 지났는데 계속 거주 중입니다`,
-        level: 'amber' });
     }
+    // 묵시적 갱신 중인 방(rolling)은 여기 넣지 않는다(2026-12-24 사용자 결정) — 방 카드에 이미 나온다.
   });
 
   // ② 처리 안 된 요청
@@ -803,6 +806,16 @@ function renderTodayTodo() {
   box.innerHTML = html;
 }
 
+// 카드 오른쪽의 계약 두 줄. PC 방 카드(_leaseLines)와 같은 규칙이고, 날짜로만 가르므로 PC 를 며칠 안 켜도 맞는다.
+//   퇴실 예정을 적어 둔 방 = 나가는 날 / 계약 종료일이 지났는데 사는 방 = 묵시적 갱신 / 그 밖 = 계약 만료
+function rmLease(d) {
+  if (d.status === 'vacant') return null;
+  const td = todayLocal(), lives = d.status !== 'contract' && d.moveIn && d.moveIn <= td;
+  const m = d.status === 'contract' ? null : (_data.moveOuts || []).find(x => x.room === d.room && x.date && !(d.moveIn && x.date < d.moveIn));
+  if (m && m.date >= td) return { txt: '퇴실 예정', d: m.date };
+  if (!d.leaseEnd) return lives && !(d.memo || '').includes('[무임]') ? { txt: '계약 만료', d: '' } : null;
+  return { txt: '계약 만료', d: d.leaseEnd, roll: !!lives && d.leaseEnd < td };
+}
 function renderRooms() {
   if (!_data || !_data.rooms) return;
   const roomMap = {};
@@ -821,12 +834,13 @@ function renderRooms() {
         : ({paid:'✓ 납부완료', unpaid:'⏳ 미납', overdue:'🔴 연체', vacant:'공실', free:'💜 무임거주', contract:'🔖 계약중'}[d.status] || '')
       ) + (d._pending ? ' ⋯' : '');
       const shortageHtml = d.shortage > 0 ? `<div class="shortage-txt">미납 ${fmtS(d.shortage)}</div>` : '';
+      const ls = rmLease(d);
       const lived = d.moveIn && !['vacant', 'contract', 'upcoming'].includes(d.status);   // 사는 방에는 「청소완료」가 필요 없다(PC 건물 그림과 같은 규칙)
       html += `<div class="room-card ${d.status}" onclick="openRoom('${r}')">
-        <div class="room-no">${r}</div>
+        <div class="rc-row"><div class="room-no">${r}</div>${ls && ls.roll ? '<span class="rc-roll">묵시적 갱신</span>' : ''}</div>
         <div class="room-name">${d.tenantName || (d.status === 'vacant' ? '공실' : d.status === 'contract' ? '계약중' : '-')}</div>
-        <div class="room-rent">${d.rent ? fmtS(d.rent) : '-'}</div>
-        <div class="room-status">${stTxt}</div>
+        <div class="rc-row"><div class="room-rent">${d.rent ? fmtS(d.rent) : '-'}</div>${ls ? `<span class="rc-l">${ls.txt}</span>` : ''}</div>
+        <div class="rc-row"><div class="room-status">${stTxt}</div>${ls ? (ls.d ? `<span class="rc-d">${rmYMD(ls.d)}</span>` : '<span class="rc-d no">안 적음</span>') : ''}</div>
         ${shortageHtml}
         ${lived ? '' : `<label class="clean-label" onclick="event.stopPropagation()">
           <input type="checkbox" ${d.cleaning ? 'checked' : ''} onchange="toggleCleaning('${r}',this.checked)">청소완료
