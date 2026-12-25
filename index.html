@@ -65,6 +65,14 @@ html{scroll-padding:60px 0 calc(66px + env(safe-area-inset-bottom))}  /* 글자 
 .rc-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 5px}
 .rc-row > :first-child{min-width:0}
 .rc-roll{flex:none;padding:1px 5px;border:1px solid #a9bcd8;border-radius:6px;background:#fff;color:#27457a;font-size:10.5px;font-weight:700;line-height:1.5;white-space:nowrap}
+/* 납부 안내 깃발(2026-12-25) — 내는 날 일주일 전부터 그날까지. 모양은 PC 카드와 같다 */
+.rc-flag{display:inline-block;position:relative;width:17px;height:16px;margin-left:6px;vertical-align:-2px}
+.rc-flag::before{content:'';position:absolute;left:0;top:0;width:2px;height:16px;border-radius:1px;background:#12386f}
+.rc-flag::after{content:'';position:absolute;left:2px;top:0;width:15px;height:11px;background:#1d5fae;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+.rm-flag{display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 12px;border:1px solid #a9c4e6;border-radius:12px;background:#eef5fd;font-size:13px;line-height:1.5}
+.rm-flag .rc-flag{flex:none;margin:0}
+.rm-flag b{display:block;font-size:14px}
+.rm-flag button{flex:none;margin-left:auto;padding:9px 12px;border:none;border-radius:9px;background:#1d5fae;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .rc-l,.rc-d{flex:none;margin-left:auto;white-space:nowrap;font-size:11px;color:var(--text2)}
 .rc-d{font-size:12px;font-weight:700}
 .rc-d.no{font-size:11px;font-weight:400}
@@ -816,6 +824,16 @@ function rmLease(d) {
   if (!d.leaseEnd) return lives && !(d.memo || '').includes('[무임]') ? { txt: '계약 만료', d: '' } : null;
   return { txt: '계약 만료', d: d.leaseEnd, roll: !!lives && d.leaseEnd < td };
 }
+// 납부 안내 깃발 — 내는 날(flag)은 PC 가 보내고, 일주일 전인지는 폰이 센다. 이 폰에서 그달 안내를 문자로 보낸 방에는 서지 않는다
+function rmFlag(d) {
+  if (!d || !d.flag) return '';
+  const n = _daysTo(todayLocal(), d.flag);
+  if (n < 0 || n > 7) return '';
+  const b = d.bill || {}, v = ntStore('bill_sent_' + d.flag.slice(0, 7))[d.room];
+  if (v && !(b.arr && ntSame(v, b.at))) return '';                                        // 보낸 것이 미납내역 글이면 납부 안내는 아직이다
+  const p = Date.parse(ntStore('sent_day')['nimg_sent|' + d.room] || '');                 // 안내문 사진으로 보낸 방(내는 날 20일 전부터 보낸 것만 이번 것으로 본다)
+  return p >= Date.parse(d.flag + 'T00:00:00') - 20 * 864e5 ? '' : d.flag;
+}
 function renderRooms() {
   if (!_data || !_data.rooms) return;
   const roomMap = {};
@@ -837,7 +855,7 @@ function renderRooms() {
       const ls = rmLease(d);
       const lived = d.moveIn && !['vacant', 'contract', 'upcoming'].includes(d.status);   // 사는 방에는 「청소완료」가 필요 없다(PC 건물 그림과 같은 규칙)
       html += `<div class="room-card ${d.status}" onclick="openRoom('${r}')">
-        <div class="rc-row"><div class="room-no">${r}</div>${ls && ls.roll ? '<span class="rc-roll">묵시적 갱신</span>' : ''}</div>
+        <div class="rc-row"><div class="room-no">${r}${rmFlag(d) ? '<i class="rc-flag"></i>' : ''}</div>${ls && ls.roll ? '<span class="rc-roll">묵시적 갱신</span>' : ''}</div>
         <div class="room-name">${d.tenantName || (d.status === 'vacant' ? '공실' : d.status === 'contract' ? '계약중' : '-')}</div>
         <div class="rc-row"><div class="room-rent">${d.rent ? fmtS(d.rent) : '-'}</div>${ls ? `<span class="rc-l">${ls.txt}</span>` : ''}</div>
         <div class="rc-row"><div class="room-status">${stTxt}</div>${ls ? (ls.d ? `<span class="rc-d">${rmYMD(ls.d)}</span>` : '<span class="rc-d no">안 적음</span>') : ''}</div>
@@ -875,6 +893,13 @@ function rmSms(room) {
   _ntTab = 'late'; renderNotice();
   const i = _ntRows.findIndex(x => x.room === room); if (i < 0) return;
   closeRoom(); ntOpen(i);
+}
+
+// 깃발이 선 방: 공지와 같은 창에서 납부 안내를 보고 보낸다
+function rmBill(room) {
+  _ntTab = 'bill'; renderNotice();
+  const at = _ntRows.filter(x => x.room === room), x = at.find(y => !y.photo && !y.stop) || at.find(y => y.photo); if (!x) return;
+  closeRoom(); ntOpen(_ntRows.indexOf(x));
 }
 
 // 창 안을 그린다. 자료가 새로 오면 renderRooms 가 다시 부르므로 늘 지금 금액이 보인다.
@@ -927,13 +952,17 @@ function rmSheet(fresh) {
   const rqs = (t, end, cls, list) => !list.length ? '' : `<div class="rm-h">${t}${has(list)}<span>${list.length}건${end}</span></div><div class="rm-card${cls}">${list.map(r => `<div class="rm-li"><span style="width:70px">${rmYMD(r.date)}<small class="${r.status === '완료' ? '' : 'nt-b'}">${r.sc ? '일정 · ' : ''}${nbEsc(r.status || '')}</small></span><span style="text-align:left;flex:1;font-weight:400">${nbEsc(r.content || '')}${t ? '' : ' ' + whoseTag(r)}${r.feedback ? `<small style="font-weight:400;color:var(--text2)">${nbEsc(r.feedback)}</small>` : ''}</span></div>`).join('')}</div>`;
   const reqs = rqs('', '', '', rq.filter(r => whoseTime(r) !== OLD)) + rqs(OLD + ' ', ' · ' + rmYMD(d.prevOut) + ' 퇴실', ' rm-old', rq.filter(r => whoseTime(r) === OLD));
 
+  // 납부 안내를 보낼 때 — PC 에서 보내 둔 안내가 있으면 여기서 바로 문자로 보낸다
+  const fg = rmFlag(d), b = d.bill || {}, can = fg && ((b.text && !b.arr && !b.done && b.ym === fg.slice(0, 7)) || Object.values(_noticeImgs || {}).some(x => x.room === d.room));
+  const flag = !fg ? '' : `<div class="rm-flag"><i class="rc-flag"></i><div><b>납부 안내를 보낼 때입니다</b>내는 날 ${+fg.slice(5, 7)}월 ${+fg.slice(8)}일${can ? '' : '. PC 에서 「납부안내링크」를 폰으로 보내면 여기서 문자로 보낼 수 있습니다'}</div>${can ? `<button onclick="rmBill('${d.room}')">보내기</button>` : ''}</div>`;
+
   const deal = d.status !== 'vacant' ? '' : `<button class="nt-go" style="margin-bottom:6px" onclick="closeRoom();openContractForm('${d.room}')">계약금 받음 적기</button>
     <div class="nt-tip" style="margin:0 0 16px">적어 두면 PC 앱에 「계약중」 세대로 생깁니다. 월세와 보증금은 나중에 채워도 됩니다.</div>`;
 
   const box = document.getElementById('roomModalContent'); if (fresh) box._html = null;   // 열 때는 늘 새로 그린다 — 지난번에 펼쳐 둔 것 · 내려 둔 자리가 남지 않게
   const open = [...box.querySelectorAll('details')].map(x => x.open);
   if (!ntPut(box, `<div class="nt-top"><div class="nt-who"><b>${ntNo(d.room)}</b><div>${nbEsc(d.tenantName || '')}</div>${d._pending ? '<small>PC 앱을 열면 장부에 들어갑니다</small>' : ''}</div>${sum}</div>
-    ${act}${deal}${info}${months}${paid}${reqs}<div class="nt-two"><button onclick="closeRoom()">닫기</button></div>`)) return;
+    ${act}${flag}${deal}${info}${months}${paid}${reqs}<div class="nt-two"><button onclick="closeRoom()">닫기</button></div>`)) return;
   if (!fresh) box.querySelectorAll('details').forEach((x, i) => { x.open = !!open[i]; });
   else box.parentElement.scrollTop = 0;
 }
@@ -1381,7 +1410,7 @@ function billMarkSent(key, room, at, toggle) {
   else { o[room] = at || now; days[dk] = now; }
   Object.keys(days).forEach(k => { if (Date.parse(days[k]) < Date.now() - 365 * 864e5) delete days[k]; });   // 1년 지난 날짜는 버린다
   try { localStorage.setItem(key, JSON.stringify(o)); localStorage.setItem('sent_day', JSON.stringify(days)); } catch (e) {}
-  setTimeout(renderNotice, toggle ? 0 : 800);   // 문자 앱으로 넘어간 뒤 돌아오면 「보냄」으로 보이게
+  setTimeout(() => { renderNotice(); renderRooms(); }, toggle ? 0 : 800);   // 문자 앱으로 넘어간 뒤 돌아오면 「보냄」으로 보이게
 }
 // ── 월세 납부 안내문 사진 (2026-11-04) ──
 function _nimgFile(id) {
